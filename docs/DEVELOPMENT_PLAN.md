@@ -1,0 +1,133 @@
+# AICraft Development Plan
+
+This plan tracks the path to the first playable version. `TEST_PLAN.md` remains the test coverage backlog; this file is the build order.
+
+## Version 0 Goal
+
+A desktop/browser WebGL voxel prototype where the player can move through a deterministic block world, mine and place blocks, trigger AI-authored region content through bounded tools, answer NPC questions, and see that generated lore/world state persists locally.
+
+## Current State
+
+- [x] TypeScript and Vitest project scaffold.
+- [x] Deterministic chunk terrain.
+- [x] Chunk coordinate helpers.
+- [x] Chunk serialization and in-memory world store.
+- [x] AI tool registry with schema validation.
+- [x] AI Director with fake-provider tests.
+- [x] AI tools: `tag_region`, `ask_player`, `remember_world_fact`, `write_lore`.
+- [x] First WebGL renderer showing one generated chunk.
+- [x] Electron shell scaffolded.
+
+## Milestone 1: Render Real Voxel Meshes
+
+Goal: replace cube-per-block rendering with chunk mesh data that can scale to many chunks.
+
+- [ ] Add mesh-generation tests for non-empty chunk mesh output.
+- [ ] Add mesh-generation tests proving air blocks emit no faces.
+- [ ] Add mesh-generation tests proving faces between solid blocks are culled.
+- [ ] Implement chunk-to-mesh data generation.
+- [ ] Swap renderer from instanced full cubes to generated mesh data.
+- [ ] Add a simple visual smoke check or manual verification note.
+
+## Milestone 2: Basic Player Camera
+
+Goal: make the view feel like a game instead of a model viewer.
+
+- [ ] Add keyboard state handling for movement.
+- [ ] Add pointer-lock mouse look.
+- [ ] Add a no-clip/fly camera for fast iteration.
+- [ ] Add a crosshair.
+- [ ] Add reset-position control for development.
+
+## Milestone 3: Block Targeting And Editing
+
+Goal: make terrain interactive.
+
+- [ ] Add raycast-based block targeting.
+- [ ] Highlight the targeted block.
+- [ ] Add tests for mining a breakable block.
+- [ ] Add tests that mining air is a no-op.
+- [ ] Add tests for placing only into empty cells.
+- [ ] Implement click-to-mine.
+- [ ] Implement right-click-to-place.
+- [ ] Save edited chunks through `WorldStore`.
+
+## Milestone 4: Multi-Chunk World
+
+Goal: let the player move beyond the first island chunk.
+
+- [ ] Load chunks around the player.
+- [ ] Unload or hide distant chunks.
+- [ ] Generate missing chunks deterministically.
+- [ ] Preserve saved edits while moving between chunks.
+- [ ] Add simple chunk boundary/debug overlay.
+- [ ] Add terrain generation performance budget tests.
+
+## Milestone 5: Electron App Baseline
+
+Goal: make the desktop app path real, not just scaffolded.
+
+- [ ] Resolve or document required Linux system libraries for Electron.
+- [ ] Add app config defaults.
+- [ ] Add tests for config load/save.
+- [ ] Add preload API contract tests.
+- [ ] Confirm renderer cannot access Node globals directly.
+- [ ] Open the Vite renderer inside Electron locally.
+- [ ] Package local save directory decisions.
+
+## Milestone 6: AI Director In The Game Loop
+
+Goal: connect the tested AI tools to visible world events.
+
+- [ ] Add a debug panel for AI requests and tool calls.
+- [ ] Trigger region enrichment when entering a new region.
+- [ ] Display region name/theme from `tag_region`.
+- [ ] Display `write_lore` entries as inspectable signs or notes.
+- [ ] Surface `ask_player` questions in the UI.
+- [ ] Let the player answer an NPC question.
+- [ ] Feed the answer into the next enrichment request.
+- [ ] Add timeout fallback tests for AI enrichment.
+- [ ] Add idempotency tests for repeated region enrichment.
+
+## Milestone 7: First Real LLM Provider
+
+Goal: replace fake providers with one real provider while keeping deterministic tests.
+
+- [ ] Define provider interface for tool-capable LLM calls.
+- [ ] Add app config for provider/API key/model.
+- [ ] Add one real provider implementation.
+- [ ] Keep fake provider as the default for tests/dev demos.
+- [ ] Add validation/logging for malformed model tool calls.
+- [ ] Add a manual "generate this region" debug button.
+
+## Milestone 8: Simple Generated Scenario
+
+Goal: produce the first AI-authored mini-adventure.
+
+- [ ] Implement `place_structure` validation.
+- [ ] Implement one deterministic structure type.
+- [ ] Implement `create_npc` as stored visible game state.
+- [ ] Implement `create_quest` as a lightweight objective.
+- [ ] Generate a landmark with lore, NPC question, and follow-up region tag.
+- [ ] Persist generated scenario state.
+
+## Milestone 9: First Playable Version
+
+Goal: a tiny but complete loop.
+
+- [ ] Start the app.
+- [ ] Move through several chunks.
+- [ ] Mine and place blocks.
+- [ ] Encounter an AI-named region.
+- [ ] Read generated lore.
+- [ ] Answer an NPC question.
+- [ ] See future generated content reflect that answer.
+- [ ] Quit and restart with terrain edits and generated content preserved.
+
+## Immediate Next Step
+
+Start Milestone 1:
+
+- [ ] Add failing mesh-generation tests.
+- [ ] Implement culled chunk mesh data.
+- [ ] Use the mesh data in the renderer.
