@@ -48,6 +48,7 @@ export interface TestWorld {
   tagRegion(regionId: string, region: Region): void;
   askPlayer(input: PlayerQuestionInput): void;
   getPendingQuestion(questionId: string): PlayerQuestionInput | undefined;
+  getPendingQuestions(regionId: string): PlayerQuestionInput[];
   answerNpcQuestion(input: PlayerAnswerInput): void;
   getAnsweredNpcQuestions(regionId: string): AnsweredNpcQuestion[];
   rememberWorldFact(fact: WorldFact): void;
@@ -84,6 +85,13 @@ export function createTestWorld(): TestWorld {
       }
 
       return questions.get(questionId);
+    },
+
+    getPendingQuestions(regionId: string): PlayerQuestionInput[] {
+      return Array.from(questions.values()).filter(
+        (question) =>
+          question.regionId === regionId && !answers.has(question.questionId)
+      );
     },
 
     answerNpcQuestion(input: PlayerAnswerInput): void {

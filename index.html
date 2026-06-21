@@ -13,6 +13,27 @@
         <strong>AICraft</strong>
         <span>Click to look. WASD moves, Space/Shift flies, R resets.</span>
       </section>
+      <aside id="ai-panel">
+        <header>
+          <strong id="ai-region-name">Uncharted Region</strong>
+          <span id="ai-region-theme">AI Director idle</span>
+        </header>
+        <section>
+          <h2>Lore</h2>
+          <ul id="ai-lore-list"></ul>
+        </section>
+        <form id="ai-question-form">
+          <label id="ai-question-prompt" for="ai-answer">No NPC questions yet.</label>
+          <div>
+            <input id="ai-answer" name="answer" autocomplete="off" />
+            <button type="submit">Answer</button>
+          </div>
+        </form>
+        <section>
+          <h2>AI Debug</h2>
+          <ol id="ai-debug-list"></ol>
+        </section>
+      </aside>
     </main>
     <script type="module" src="/src/renderer/main.ts"></script>
   </body>

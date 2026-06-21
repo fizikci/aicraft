@@ -22,6 +22,7 @@ A desktop/browser WebGL voxel prototype where the player can move through a dete
 - [x] Block targeting, mining, placing, and edited chunk saving.
 - [x] Multi-chunk streaming around the player.
 - [x] Electron app baseline with config and preload contracts.
+- [x] AI Director visible in the game loop with debug UI.
 
 ## Milestone 1: Render Real Voxel Meshes
 
@@ -109,15 +110,20 @@ Three.js bundle-size warning but completed successfully.
 
 Goal: connect the tested AI tools to visible world events.
 
-- [ ] Add a debug panel for AI requests and tool calls.
-- [ ] Trigger region enrichment when entering a new region.
-- [ ] Display region name/theme from `tag_region`.
-- [ ] Display `write_lore` entries as inspectable signs or notes.
-- [ ] Surface `ask_player` questions in the UI.
-- [ ] Let the player answer an NPC question.
-- [ ] Feed the answer into the next enrichment request.
-- [ ] Add timeout fallback tests for AI enrichment.
-- [ ] Add idempotency tests for repeated region enrichment.
+- [x] Add a debug panel for AI requests and tool calls.
+- [x] Trigger region enrichment when entering a new region.
+- [x] Display region name/theme from `tag_region`.
+- [x] Display `write_lore` entries as inspectable signs or notes.
+- [x] Surface `ask_player` questions in the UI.
+- [x] Let the player answer an NPC question.
+- [x] Feed the answer into the next enrichment request.
+- [x] Add timeout fallback tests for AI enrichment.
+- [x] Add idempotency tests for repeated region enrichment.
+
+Manual verification note: on 2026-06-21, `npm run typecheck`, `npm test`,
+`npm run build`, and a timed `npm run dev` smoke passed after wiring the AI
+Director into the renderer. The production build emitted Vite's Three.js
+bundle-size warning but completed successfully.
 
 ## Milestone 7: First Real LLM Provider
 
@@ -156,8 +162,8 @@ Goal: a tiny but complete loop.
 
 ## Immediate Next Step
 
-Start Milestone 6:
+Start Milestone 7:
 
-- [ ] Add a debug panel for AI requests and tool calls.
-- [ ] Trigger region enrichment when entering a new region.
-- [ ] Display region name/theme from `tag_region`.
+- [ ] Define provider interface for tool-capable LLM calls.
+- [ ] Add app config for provider/API key/model.
+- [ ] Add one real provider implementation.

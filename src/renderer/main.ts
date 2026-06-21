@@ -1,5 +1,6 @@
 import * as THREE from "three";
 
+import { createDemoAiProvider, GameAiRuntime } from "../ai/gameAiRuntime";
 import {
   applyMouseLook,
   createDefaultPlayerCamera,
@@ -14,19 +15,49 @@ import {
   syncLoadedChunks
 } from "../world/chunkStreaming";
 import { CHUNK_SIZE } from "../world/constants";
-import { chunkId, localBlockCoord, worldToChunkCoord } from "../world/coordinates";
+import {
+  chunkId,
+  localBlockCoord,
+  worldToChunkCoord
+} from "../world/coordinates";
 import { generateChunkMeshData } from "../world/chunkMesh";
 import type { Chunk } from "../world/terrain";
+import { createTestWorld } from "../world/testWorld";
 import { WorldStore } from "../world/worldStore";
 import "./style.css";
 
-const canvas = document.querySelector<HTMLCanvasElement>("#game");
-
-if (canvas === null) {
-  throw new Error("Missing #game canvas");
-}
-
-const gameCanvas = canvas;
+const gameCanvas = requireElement(
+  document.querySelector<HTMLCanvasElement>("#game"),
+  "#game"
+);
+const aiRegionName = requireElement(
+  document.querySelector<HTMLElement>("#ai-region-name"),
+  "#ai-region-name"
+);
+const aiRegionTheme = requireElement(
+  document.querySelector<HTMLElement>("#ai-region-theme"),
+  "#ai-region-theme"
+);
+const aiLoreList = requireElement(
+  document.querySelector<HTMLUListElement>("#ai-lore-list"),
+  "#ai-lore-list"
+);
+const aiQuestionForm = requireElement(
+  document.querySelector<HTMLFormElement>("#ai-question-form"),
+  "#ai-question-form"
+);
+const aiQuestionPrompt = requireElement(
+  document.querySelector<HTMLLabelElement>("#ai-question-prompt"),
+  "#ai-question-prompt"
+);
+const aiAnswerInput = requireElement(
+  document.querySelector<HTMLInputElement>("#ai-answer"),
+  "#ai-answer"
+);
+const aiDebugList = requireElement(
+  document.querySelector<HTMLOListElement>("#ai-debug-list"),
+  "#ai-debug-list"
+);
 const renderer = new THREE.WebGLRenderer({ antialias: true, canvas: gameCanvas });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setClearColor(0x87b5d7);
@@ -47,9 +78,15 @@ scene.add(terrain);
 
 const VIEW_DISTANCE_CHUNKS = 1;
 const worldStore = new WorldStore({ seed: "first-playable-view" });
+const aiWorld = createTestWorld();
+const aiRuntime = new GameAiRuntime({
+  provider: createDemoAiProvider(),
+  world: aiWorld
+});
 let loadedChunks = new Map<string, Chunk>();
 const renderedChunks = new Map<string, RenderedChunk>();
 let targetedBlock: RenderTarget | undefined;
+let activeRegionId: string | undefined;
 
 interface RenderedChunk {
   chunk: Chunk;
@@ -93,6 +130,23 @@ gameCanvas.addEventListener("pointerdown", (event) => {
 
 gameCanvas.addEventListener("contextmenu", (event) => {
   event.preventDefault();
+});
+
+aiQuestionForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const answer = aiAnswerInput.value.trim();
+
+  if (answer.length === 0 || activeRegionId === undefined) {
+    return;
+  }
+
+  if (aiRuntime.answerPendingQuestion(answer)) {
+    aiAnswerInput.value = "";
+    renderAiPanel();
+    void aiRuntime
+      .enterRegion(activeRegionId, { refresh: true })
+      .then(renderAiPanel);
+  }
 });
 
 document.addEventListener("pointerlockchange", () => {
@@ -194,6 +248,7 @@ function animate(): void {
     deltaSeconds
   );
   syncVisibleChunks();
+  updateAiRegion();
 
   const lookDirection = new THREE.Vector3(
     Math.sin(playerCamera.yaw) * Math.cos(playerCamera.pitch),
@@ -315,6 +370,20 @@ function syncVisibleChunks(): void {
   }
 }
 
+function updateAiRegion(): void {
+  const center = chunkCoordFromWorldPosition(playerCamera.position);
+  const nextRegionId = regionIdFromChunk(center);
+
+  if (nextRegionId === activeRegionId) {
+    return;
+  }
+
+  activeRegionId = nextRegionId;
+  const enrichment = aiRuntime.enterRegion(nextRegionId);
+  renderAiPanel();
+  void enrichment.then(renderAiPanel);
+}
+
 function findTargetedBlock(lookDirection: THREE.Vector3): RenderTarget | undefined {
   let nearest: RenderTarget | undefined;
 
@@ -429,6 +498,56 @@ function chunkWorldOrigin(coord: { x: number; y: number; z: number }): THREE.Vec
   );
 }
 
+function regionIdFromChunk(coord: { x: number; z: number }): string {
+  return `region:${coord.x}:${coord.z}`;
+}
+
+function renderAiPanel(): void {
+  const snapshot = aiRuntime.snapshot();
+  aiRegionName.textContent = snapshot.region?.name ?? "Uncharted Region";
+  aiRegionTheme.textContent =
+    snapshot.region?.theme ?? `AI Director ${snapshot.status}`;
+
+  aiLoreList.replaceChildren(
+    ...snapshot.loreEntries.map((entry) => {
+      const item = document.createElement("li");
+      const title = document.createElement("strong");
+      const body = document.createElement("span");
+      title.textContent = entry.title;
+      body.textContent = entry.body;
+      item.append(title, body);
+      return item;
+    })
+  );
+
+  if (snapshot.loreEntries.length === 0) {
+    const emptyItem = document.createElement("li");
+    emptyItem.textContent = "No lore written here yet.";
+    aiLoreList.append(emptyItem);
+  }
+
+  if (snapshot.pendingQuestion === undefined) {
+    aiQuestionPrompt.textContent = "No NPC questions yet.";
+    aiAnswerInput.disabled = true;
+  } else {
+    aiQuestionPrompt.textContent = snapshot.pendingQuestion.prompt;
+    aiAnswerInput.disabled = false;
+  }
+
+  aiDebugList.replaceChildren(
+    ...snapshot.debugEntries.slice(-8).map((entry) => {
+      const item = document.createElement("li");
+      item.textContent =
+        entry.kind === "request"
+          ? `${entry.regionId}: request ${entry.status}`
+          : `${entry.regionId}: ${entry.toolName} ${
+              entry.ok ? "ok" : entry.errorCode ?? "failed"
+            }`;
+      return item;
+    })
+  );
+}
+
 function disposeMaterial(material: THREE.Material | THREE.Material[]): void {
   if (Array.isArray(material)) {
     for (const item of material) {
@@ -438,4 +557,15 @@ function disposeMaterial(material: THREE.Material | THREE.Material[]): void {
   }
 
   material.dispose();
+}
+
+function requireElement<TElement extends Element>(
+  element: TElement | null,
+  selector: string
+): TElement {
+  if (element === null) {
+    throw new Error(`Missing renderer DOM element: ${selector}`);
+  }
+
+  return element;
 }
