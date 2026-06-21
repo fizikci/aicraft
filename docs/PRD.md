@@ -2,7 +2,7 @@
 
 ## Summary
 
-AICraft is a desktop voxel exploration game built with Electron and WebGL. The game uses deterministic procedural terrain for immediate playability, then uses an LLM-powered AI Director to enrich nearby regions with landmarks, lore, NPCs, quests, and world memory.
+AICraft is a desktop voxel exploration game built with Electron, WebGL, and Three.js. The game uses deterministic procedural terrain for immediate playability, then uses an LLM-powered AI Director to enrich nearby regions with landmarks, lore, NPCs, quests, and world memory.
 
 The first product goal is not to clone all of Minecraft. The first goal is to prove the core magic: a player explores a block world and encounters places that feel intentionally invented by an AI while the simulation remains fast, local, and reliable.
 
@@ -25,7 +25,8 @@ The player should feel that the world has a memory and an emerging identity, not
 ### Desktop App
 
 - Electron application shell.
-- WebGL renderer for the game.
+- Vite-powered browser development path for fast WebGL iteration.
+- Three.js renderer for the game.
 - Main process manages LLM providers, save files, and AI tool execution.
 - Preload bridge exposes a narrow typed API to the renderer.
 
@@ -43,6 +44,7 @@ The player should feel that the world has a memory and an emerging identity, not
 - Receives compact context about player state, nearby regions, and world memory.
 - Receives player answers to NPC questions as meaningful world-generation input.
 - Uses a small set of high-level tools.
+- Uses fake LLM providers in tests and early development.
 - Produces world enrichment asynchronously.
 - Records tool calls and outcomes for debugging.
 
@@ -77,10 +79,13 @@ The player should feel that the world has a memory and an emerging identity, not
 - Generated landmarks and lore persist after restarting the app.
 - A debug view shows AI requests, tool calls, validation failures, and applied changes.
 
-## Open Questions
+## Implementation Decisions
 
-- Which rendering stack should we start with: Three.js or Babylon.js?
-- Which test runner should be standard: Vitest plus Playwright, or another setup?
-- Which LLM provider should be implemented first?
-- Should the first version include local model support, or only design for it?
-- How much Minecraft-like block interaction is needed before AI content feels meaningful?
+- Rendering starts with Three.js.
+- Tests use Vitest for core logic and contracts.
+- Vite is the fast development surface; Electron is the desktop shell.
+- The first playable view starts in the browser/WebGL path, then runs inside Electron once the local system dependencies are available.
+- AI development starts with fake providers and bounded tool calls.
+- The first real LLM provider is added after the core game loop and debug panel exist.
+- Local model support is designed for later, but not required for the first playable version.
+- Minecraft-like interaction starts with movement, block targeting, mining, placing, and persistence before crafting or survival systems.
