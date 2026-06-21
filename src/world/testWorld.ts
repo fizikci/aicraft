@@ -29,6 +29,13 @@ export interface WorldFact {
   text: string;
 }
 
+export interface LoreEntry {
+  loreId: string;
+  regionId: string;
+  title: string;
+  body: string;
+}
+
 export interface AiLogEntry {
   toolName: string;
   ok: boolean;
@@ -45,6 +52,8 @@ export interface TestWorld {
   getAnsweredNpcQuestions(regionId: string): AnsweredNpcQuestion[];
   rememberWorldFact(fact: WorldFact): void;
   getWorldFacts(regionId: string): WorldFact[];
+  writeLore(entry: LoreEntry): void;
+  getLoreEntries(regionId: string): LoreEntry[];
 }
 
 export function createTestWorld(): TestWorld {
@@ -52,6 +61,7 @@ export function createTestWorld(): TestWorld {
   const questions = new Map<string, PlayerQuestionInput>();
   const answers = new Map<string, string>();
   const worldFacts = new Map<string, WorldFact>();
+  const loreEntries = new Map<string, LoreEntry>();
 
   return {
     aiLog: [],
@@ -111,6 +121,16 @@ export function createTestWorld(): TestWorld {
     getWorldFacts(regionId: string): WorldFact[] {
       return Array.from(worldFacts.values()).filter(
         (fact) => fact.regionId === regionId
+      );
+    },
+
+    writeLore(entry: LoreEntry): void {
+      loreEntries.set(entry.loreId, entry);
+    },
+
+    getLoreEntries(regionId: string): LoreEntry[] {
+      return Array.from(loreEntries.values()).filter(
+        (entry) => entry.regionId === regionId
       );
     }
   };

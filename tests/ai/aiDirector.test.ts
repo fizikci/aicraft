@@ -291,4 +291,110 @@ describe("AI Director", () => {
       })
     );
   });
+
+  it("applies a valid write_lore tool call from a fake provider", async () => {
+    const world = createTestWorld();
+    const director = new AiDirector({
+      provider: {
+        generate: async () => ({
+          toolCalls: [
+            {
+              name: "write_lore",
+              arguments: {
+                loreId: "lore-ridge-sign",
+                regionId: "spawn",
+                title: "Signal Road",
+                body: "Three stones point east. The old watchers followed them."
+              }
+            }
+          ]
+        })
+      },
+      world
+    });
+
+    const result = await director.enrichRegion({ regionId: "spawn" });
+
+    expect(result.ok).toBe(true);
+    expect(world.getLoreEntries("spawn")).toContainEqual({
+      loreId: "lore-ridge-sign",
+      regionId: "spawn",
+      title: "Signal Road",
+      body: "Three stones point east. The old watchers followed them."
+    });
+    expect(world.aiLog).toContainEqual(
+      expect.objectContaining({
+        toolName: "write_lore",
+        ok: true
+      })
+    );
+  });
+
+  it("includes lore entries in the next AI Director request", async () => {
+    const world = createTestWorld();
+    world.writeLore({
+      loreId: "lore-observatory-note",
+      regionId: "spawn",
+      title: "Broken Lens",
+      body: "The lens still turns toward a missing star."
+    });
+
+    let capturedContext: unknown;
+    const director = new AiDirector({
+      provider: {
+        generate: async (context) => {
+          capturedContext = context;
+          return { toolCalls: [] };
+        }
+      },
+      world
+    });
+
+    await director.enrichRegion({ regionId: "spawn" });
+
+    expect(capturedContext).toMatchObject({
+      regionId: "spawn",
+      loreEntries: [
+        {
+          loreId: "lore-observatory-note",
+          title: "Broken Lens",
+          body: "The lens still turns toward a missing star."
+        }
+      ]
+    });
+  });
+
+  it("rejects lore entries with overlong body text", async () => {
+    const world = createTestWorld();
+    const director = new AiDirector({
+      provider: {
+        generate: async () => ({
+          toolCalls: [
+            {
+              name: "write_lore",
+              arguments: {
+                loreId: "lore-too-long",
+                regionId: "spawn",
+                title: "Too Long",
+                body: "x".repeat(1001)
+              }
+            }
+          ]
+        })
+      },
+      world
+    });
+
+    const result = await director.enrichRegion({ regionId: "spawn" });
+
+    expect(result.ok).toBe(true);
+    expect(world.getLoreEntries("spawn")).toEqual([]);
+    expect(world.aiLog).toContainEqual(
+      expect.objectContaining({
+        toolName: "write_lore",
+        ok: false,
+        errorCode: "INVALID_ARGUMENTS"
+      })
+    );
+  });
 });

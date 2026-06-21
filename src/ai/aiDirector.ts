@@ -14,6 +14,11 @@ export interface AiDirectorContext {
     factId: string;
     text: string;
   }>;
+  loreEntries: Array<{
+    loreId: string;
+    title: string;
+    body: string;
+  }>;
   npcAnswers: Array<{
     questionId: string;
     npcId: string;
@@ -88,6 +93,20 @@ export class AiDirector {
         this.world.rememberWorldFact({ factId, regionId, text });
       }
     });
+
+    this.registry.register({
+      name: "write_lore",
+      description: "Create short inspectable lore attached to a region.",
+      schema: z.object({
+        loreId: z.string().min(1).max(120),
+        regionId: z.string().min(1).max(120),
+        title: z.string().min(1).max(120),
+        body: z.string().min(1).max(1000)
+      }),
+      handler: ({ loreId, regionId, title, body }) => {
+        this.world.writeLore({ loreId, regionId, title, body });
+      }
+    });
   }
 
   async enrichRegion(input: EnrichRegionInput): Promise<EnrichRegionResult> {
@@ -96,6 +115,9 @@ export class AiDirector {
       worldFacts: this.world
         .getWorldFacts(input.regionId)
         .map(({ factId, text }) => ({ factId, text })),
+      loreEntries: this.world
+        .getLoreEntries(input.regionId)
+        .map(({ loreId, title, body }) => ({ loreId, title, body })),
       npcAnswers: this.world
         .getAnsweredNpcQuestions(input.regionId)
         .map(({ questionId, npcId, prompt, answer }) => ({

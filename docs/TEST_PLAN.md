@@ -64,7 +64,7 @@ This test plan is ordered for test-driven development. Each item should become a
 
 - [x] `tag_region` stores a stable region name and theme.
 - [x] `remember_world_fact` persists durable lore.
-- [ ] `write_lore` creates short inspectable text attached to a region object.
+- [x] `write_lore` creates short inspectable text attached to a region object.
 - [ ] `place_structure` validates type, size, palette, and placement budget.
 - [ ] `place_structure` applies a structure through deterministic engine code.
 - [ ] `create_npc` adds an NPC with bounded dialogue seed and region association.
