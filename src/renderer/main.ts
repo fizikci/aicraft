@@ -6,9 +6,12 @@ import {
   movePlayerCamera,
   type MovementInput
 } from "./playerCamera";
+import { mineBlock, placeBlock } from "../world/blockEditing";
+import { raycastChunk, type TargetedBlock } from "../world/blockTargeting";
 import { CHUNK_SIZE } from "../world/constants";
 import { generateChunkMeshData } from "../world/chunkMesh";
-import { generateChunk } from "../world/terrain";
+import type { Chunk } from "../world/terrain";
+import { WorldStore } from "../world/worldStore";
 import "./style.css";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#game");
@@ -37,15 +40,41 @@ const terrain = new THREE.Group();
 terrain.position.set(-CHUNK_SIZE / 2, 0, -CHUNK_SIZE / 2);
 scene.add(terrain);
 
-buildChunkMesh();
+const chunkCoord = { x: 0, y: 0, z: 0 };
+const worldStore = new WorldStore({ seed: "first-playable-view" });
+let chunk = worldStore.loadChunk(chunkCoord);
+let terrainMesh: THREE.Mesh | undefined;
+let targetedBlock: TargetedBlock | undefined;
+
+const highlight = new THREE.LineSegments(
+  new THREE.EdgesGeometry(new THREE.BoxGeometry(1.02, 1.02, 1.02)),
+  new THREE.LineBasicMaterial({ color: 0xf6f0a8 })
+);
+highlight.visible = false;
+scene.add(highlight);
+
+buildChunkMesh(chunk);
 
 const pressedKeys = new Set<string>();
 let lastFrameTime = performance.now();
 
 gameCanvas.addEventListener("pointerdown", (event) => {
-  if (event.button === 0) {
+  if (!isPointerLocked()) {
     void gameCanvas.requestPointerLock();
+    return;
   }
+
+  if (event.button === 0) {
+    event.preventDefault();
+    mineTargetedBlock();
+  } else if (event.button === 2) {
+    event.preventDefault();
+    placeBlockNextToTarget();
+  }
+});
+
+gameCanvas.addEventListener("contextmenu", (event) => {
+  event.preventDefault();
 });
 
 document.addEventListener("pointerlockchange", () => {
@@ -90,12 +119,14 @@ window.addEventListener("resize", resize);
 resize();
 animate();
 
-function buildChunkMesh(): void {
-  const chunk = generateChunk({
-    seed: "first-playable-view",
-    coord: { x: 0, y: 0, z: 0 }
-  });
-  const meshData = generateChunkMeshData(chunk);
+function buildChunkMesh(meshChunk: Chunk): void {
+  if (terrainMesh !== undefined) {
+    terrain.remove(terrainMesh);
+    terrainMesh.geometry.dispose();
+    disposeMaterial(terrainMesh.material);
+  }
+
+  const meshData = generateChunkMeshData(meshChunk);
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute(
     "position",
@@ -112,13 +143,13 @@ function buildChunkMesh(): void {
   geometry.setIndex(meshData.indices);
   geometry.computeBoundingSphere();
 
-  const mesh = new THREE.Mesh(
+  terrainMesh = new THREE.Mesh(
     geometry,
     new THREE.MeshLambertMaterial({ vertexColors: true })
   );
-  mesh.castShadow = false;
-  mesh.receiveShadow = true;
-  terrain.add(mesh);
+  terrainMesh.castShadow = false;
+  terrainMesh.receiveShadow = true;
+  terrain.add(terrainMesh);
 }
 
 function resize(): void {
@@ -153,6 +184,7 @@ function animate(): void {
     playerCamera.position.z
   );
   camera.lookAt(camera.position.clone().add(lookDirection));
+  updateTargetedBlock(lookDirection);
   renderer.render(scene, camera);
 }
 
@@ -181,4 +213,69 @@ function isMovementKey(code: string): boolean {
 
 function isPointerLocked(): boolean {
   return document.pointerLockElement === gameCanvas;
+}
+
+function updateTargetedBlock(lookDirection: THREE.Vector3): void {
+  targetedBlock = raycastChunk(chunk, {
+    origin: {
+      x: camera.position.x - terrain.position.x,
+      y: camera.position.y - terrain.position.y,
+      z: camera.position.z - terrain.position.z
+    },
+    direction: lookDirection,
+    maxDistance: 8
+  });
+
+  if (targetedBlock === undefined) {
+    highlight.visible = false;
+    return;
+  }
+
+  highlight.position.set(
+    terrain.position.x + targetedBlock.position.x + 0.5,
+    terrain.position.y + targetedBlock.position.y + 0.5,
+    terrain.position.z + targetedBlock.position.z + 0.5
+  );
+  highlight.visible = true;
+}
+
+function mineTargetedBlock(): void {
+  if (targetedBlock === undefined) {
+    return;
+  }
+
+  const result = mineBlock(chunk, targetedBlock.position);
+
+  if (result.changed) {
+    saveAndRebuildChunk();
+  }
+}
+
+function placeBlockNextToTarget(): void {
+  if (targetedBlock === undefined) {
+    return;
+  }
+
+  const result = placeBlock(chunk, targetedBlock.adjacentPosition, "grass");
+
+  if (result.changed) {
+    saveAndRebuildChunk();
+  }
+}
+
+function saveAndRebuildChunk(): void {
+  worldStore.saveChunk(chunk);
+  chunk = worldStore.loadChunk(chunkCoord);
+  buildChunkMesh(chunk);
+}
+
+function disposeMaterial(material: THREE.Material | THREE.Material[]): void {
+  if (Array.isArray(material)) {
+    for (const item of material) {
+      item.dispose();
+    }
+    return;
+  }
+
+  material.dispose();
 }

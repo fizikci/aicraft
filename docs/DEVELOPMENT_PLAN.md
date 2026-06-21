@@ -19,6 +19,7 @@ A desktop/browser WebGL voxel prototype where the player can move through a dete
 - [x] Electron shell scaffolded.
 - [x] Culled chunk mesh data rendered through Three.js.
 - [x] Basic no-clip first-person camera controls.
+- [x] Block targeting, mining, placing, and edited chunk saving.
 
 ## Milestone 1: Render Real Voxel Meshes
 
@@ -56,14 +57,18 @@ runtime libraries identified separately.
 
 Goal: make terrain interactive.
 
-- [ ] Add raycast-based block targeting.
-- [ ] Highlight the targeted block.
-- [ ] Add tests for mining a breakable block.
-- [ ] Add tests that mining air is a no-op.
-- [ ] Add tests for placing only into empty cells.
-- [ ] Implement click-to-mine.
-- [ ] Implement right-click-to-place.
-- [ ] Save edited chunks through `WorldStore`.
+- [x] Add raycast-based block targeting.
+- [x] Highlight the targeted block.
+- [x] Add tests for mining a breakable block.
+- [x] Add tests that mining air is a no-op.
+- [x] Add tests for placing only into empty cells.
+- [x] Implement click-to-mine.
+- [x] Implement right-click-to-place.
+- [x] Save edited chunks through `WorldStore`.
+
+Manual verification note: on 2026-06-21, `npm run typecheck`, `npm test`, and
+`npm run build` passed after adding block targeting and editing. The production
+build emitted Vite's Three.js bundle-size warning but completed successfully.
 
 ## Milestone 4: Multi-Chunk World
 
@@ -139,8 +144,8 @@ Goal: a tiny but complete loop.
 
 ## Immediate Next Step
 
-Start Milestone 3:
+Start Milestone 4:
 
-- [ ] Add raycast-based block targeting.
-- [ ] Highlight the targeted block.
-- [ ] Add tests for mining a breakable block.
+- [ ] Load chunks around the player.
+- [ ] Unload or hide distant chunks.
+- [ ] Generate missing chunks deterministically.
