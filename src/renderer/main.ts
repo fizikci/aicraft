@@ -1,5 +1,11 @@
 import * as THREE from "three";
 
+import {
+  applyMouseLook,
+  createDefaultPlayerCamera,
+  movePlayerCamera,
+  type MovementInput
+} from "./playerCamera";
 import { CHUNK_SIZE } from "../world/constants";
 import { generateChunkMeshData } from "../world/chunkMesh";
 import { generateChunk } from "../world/terrain";
@@ -20,7 +26,7 @@ const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0x87b5d7, 30, 90);
 
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 1000);
-const cameraTarget = new THREE.Vector3(8, 3, 8);
+let playerCamera = createDefaultPlayerCamera();
 
 const sun = new THREE.DirectionalLight(0xfff4d0, 2.5);
 sun.position.set(16, 32, 20);
@@ -33,44 +39,52 @@ scene.add(terrain);
 
 buildChunkMesh();
 
-let yaw = Math.PI / 4;
-let pitch = 0.65;
-let distance = 34;
-let dragging = false;
-let lastPointer = { x: 0, y: 0 };
+const pressedKeys = new Set<string>();
+let lastFrameTime = performance.now();
 
 gameCanvas.addEventListener("pointerdown", (event) => {
-  dragging = true;
-  lastPointer = { x: event.clientX, y: event.clientY };
-  gameCanvas.setPointerCapture(event.pointerId);
+  if (event.button === 0) {
+    void gameCanvas.requestPointerLock();
+  }
 });
 
-gameCanvas.addEventListener("pointermove", (event) => {
-  if (!dragging) {
+document.addEventListener("pointerlockchange", () => {
+  gameCanvas.classList.toggle("is-pointer-locked", isPointerLocked());
+});
+
+document.addEventListener("mousemove", (event) => {
+  if (!isPointerLocked()) {
     return;
   }
 
-  const deltaX = event.clientX - lastPointer.x;
-  const deltaY = event.clientY - lastPointer.y;
-  lastPointer = { x: event.clientX, y: event.clientY };
-
-  yaw -= deltaX * 0.008;
-  pitch = THREE.MathUtils.clamp(pitch + deltaY * 0.006, 0.2, 1.25);
+  playerCamera = applyMouseLook(playerCamera, {
+    movementX: event.movementX,
+    movementY: event.movementY
+  });
 });
 
-gameCanvas.addEventListener("pointerup", (event) => {
-  dragging = false;
-  gameCanvas.releasePointerCapture(event.pointerId);
-});
+window.addEventListener("keydown", (event) => {
+  if (event.repeat) {
+    return;
+  }
 
-gameCanvas.addEventListener(
-  "wheel",
-  (event) => {
+  if (event.code === "KeyR") {
+    playerCamera = createDefaultPlayerCamera();
+    return;
+  }
+
+  if (isMovementKey(event.code)) {
     event.preventDefault();
-    distance = THREE.MathUtils.clamp(distance + event.deltaY * 0.02, 18, 65);
-  },
-  { passive: false }
-);
+    pressedKeys.add(event.code);
+  }
+});
+
+window.addEventListener("keyup", (event) => {
+  if (isMovementKey(event.code)) {
+    event.preventDefault();
+    pressedKeys.delete(event.code);
+  }
+});
 
 window.addEventListener("resize", resize);
 resize();
@@ -117,12 +131,54 @@ function resize(): void {
 
 function animate(): void {
   requestAnimationFrame(animate);
+  const frameTime = performance.now();
+  const deltaSeconds = Math.min((frameTime - lastFrameTime) / 1000, 0.1);
+  lastFrameTime = frameTime;
 
-  const x = cameraTarget.x + Math.cos(yaw) * Math.cos(pitch) * distance;
-  const y = cameraTarget.y + Math.sin(pitch) * distance;
-  const z = cameraTarget.z + Math.sin(yaw) * Math.cos(pitch) * distance;
+  playerCamera = movePlayerCamera(
+    playerCamera,
+    movementInputFromKeys(pressedKeys),
+    deltaSeconds
+  );
 
-  camera.position.set(x, y, z);
-  camera.lookAt(cameraTarget);
+  const lookDirection = new THREE.Vector3(
+    Math.sin(playerCamera.yaw) * Math.cos(playerCamera.pitch),
+    Math.sin(playerCamera.pitch),
+    -Math.cos(playerCamera.yaw) * Math.cos(playerCamera.pitch)
+  );
+
+  camera.position.set(
+    playerCamera.position.x,
+    playerCamera.position.y,
+    playerCamera.position.z
+  );
+  camera.lookAt(camera.position.clone().add(lookDirection));
   renderer.render(scene, camera);
+}
+
+function movementInputFromKeys(keys: ReadonlySet<string>): MovementInput {
+  return {
+    forward: keys.has("KeyW"),
+    backward: keys.has("KeyS"),
+    left: keys.has("KeyA"),
+    right: keys.has("KeyD"),
+    up: keys.has("Space"),
+    down: keys.has("ShiftLeft") || keys.has("ShiftRight")
+  };
+}
+
+function isMovementKey(code: string): boolean {
+  return [
+    "KeyW",
+    "KeyA",
+    "KeyS",
+    "KeyD",
+    "Space",
+    "ShiftLeft",
+    "ShiftRight"
+  ].includes(code);
+}
+
+function isPointerLocked(): boolean {
+  return document.pointerLockElement === gameCanvas;
 }

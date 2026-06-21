@@ -18,6 +18,7 @@ A desktop/browser WebGL voxel prototype where the player can move through a dete
 - [x] First WebGL renderer showing one generated chunk.
 - [x] Electron shell scaffolded.
 - [x] Culled chunk mesh data rendered through Three.js.
+- [x] Basic no-clip first-person camera controls.
 
 ## Milestone 1: Render Real Voxel Meshes
 
@@ -39,11 +40,17 @@ completed successfully.
 
 Goal: make the view feel like a game instead of a model viewer.
 
-- [ ] Add keyboard state handling for movement.
-- [ ] Add pointer-lock mouse look.
-- [ ] Add a no-clip/fly camera for fast iteration.
-- [ ] Add a crosshair.
-- [ ] Add reset-position control for development.
+- [x] Add keyboard state handling for movement.
+- [x] Add pointer-lock mouse look.
+- [x] Add a no-clip/fly camera for fast iteration.
+- [x] Add a crosshair.
+- [x] Add reset-position control for development.
+
+Manual verification note: on 2026-06-21, `npm run typecheck`, `npm test`, and
+`npm run build` passed after adding first-person camera controls. The production
+build emitted Vite's Three.js bundle-size warning but completed successfully.
+Running the Electron dev shell still requires installing the Linux Electron
+runtime libraries identified separately.
 
 ## Milestone 3: Block Targeting And Editing
 
@@ -132,8 +139,8 @@ Goal: a tiny but complete loop.
 
 ## Immediate Next Step
 
-Start Milestone 2:
+Start Milestone 3:
 
-- [ ] Add keyboard state handling for movement.
-- [ ] Add pointer-lock mouse look.
-- [ ] Add a no-clip/fly camera for fast iteration.
+- [ ] Add raycast-based block targeting.
+- [ ] Highlight the targeted block.
+- [ ] Add tests for mining a breakable block.

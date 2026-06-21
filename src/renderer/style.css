@@ -16,6 +16,43 @@ body,
   display: block;
   width: 100%;
   height: 100%;
+  cursor: crosshair;
+}
+
+#game.is-pointer-locked {
+  cursor: none;
+}
+
+#crosshair {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+#crosshair::before,
+#crosshair::after {
+  position: absolute;
+  content: "";
+  background: rgb(238 245 238 / 88%);
+  box-shadow: 0 0 3px rgb(16 24 32 / 70%);
+}
+
+#crosshair::before {
+  left: 8px;
+  top: 3px;
+  width: 2px;
+  height: 12px;
+}
+
+#crosshair::after {
+  left: 3px;
+  top: 8px;
+  width: 12px;
+  height: 2px;
 }
 
 #hud {
