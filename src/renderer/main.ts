@@ -6,9 +6,15 @@ import {
   movePlayerCamera,
   type MovementInput
 } from "./playerCamera";
+import type { BlockPosition } from "../world/blockEditing";
 import { mineBlock, placeBlock } from "../world/blockEditing";
 import { raycastChunk, type TargetedBlock } from "../world/blockTargeting";
+import {
+  chunkCoordFromWorldPosition,
+  syncLoadedChunks
+} from "../world/chunkStreaming";
 import { CHUNK_SIZE } from "../world/constants";
+import { chunkId, localBlockCoord, worldToChunkCoord } from "../world/coordinates";
 import { generateChunkMeshData } from "../world/chunkMesh";
 import type { Chunk } from "../world/terrain";
 import { WorldStore } from "../world/worldStore";
@@ -37,14 +43,26 @@ scene.add(sun);
 scene.add(new THREE.AmbientLight(0xb8d4ff, 1.5));
 
 const terrain = new THREE.Group();
-terrain.position.set(-CHUNK_SIZE / 2, 0, -CHUNK_SIZE / 2);
 scene.add(terrain);
 
-const chunkCoord = { x: 0, y: 0, z: 0 };
+const VIEW_DISTANCE_CHUNKS = 1;
 const worldStore = new WorldStore({ seed: "first-playable-view" });
-let chunk = worldStore.loadChunk(chunkCoord);
-let terrainMesh: THREE.Mesh | undefined;
-let targetedBlock: TargetedBlock | undefined;
+let loadedChunks = new Map<string, Chunk>();
+const renderedChunks = new Map<string, RenderedChunk>();
+let targetedBlock: RenderTarget | undefined;
+
+interface RenderedChunk {
+  chunk: Chunk;
+  mesh: THREE.Mesh;
+  boundary: THREE.LineSegments;
+}
+
+interface RenderTarget {
+  chunkKey: string;
+  chunk: Chunk;
+  origin: THREE.Vector3;
+  localTarget: TargetedBlock;
+}
 
 const highlight = new THREE.LineSegments(
   new THREE.EdgesGeometry(new THREE.BoxGeometry(1.02, 1.02, 1.02)),
@@ -53,7 +71,7 @@ const highlight = new THREE.LineSegments(
 highlight.visible = false;
 scene.add(highlight);
 
-buildChunkMesh(chunk);
+syncVisibleChunks();
 
 const pressedKeys = new Set<string>();
 let lastFrameTime = performance.now();
@@ -119,13 +137,7 @@ window.addEventListener("resize", resize);
 resize();
 animate();
 
-function buildChunkMesh(meshChunk: Chunk): void {
-  if (terrainMesh !== undefined) {
-    terrain.remove(terrainMesh);
-    terrainMesh.geometry.dispose();
-    disposeMaterial(terrainMesh.material);
-  }
-
+function renderChunk(meshChunk: Chunk): void {
   const meshData = generateChunkMeshData(meshChunk);
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute(
@@ -143,13 +155,23 @@ function buildChunkMesh(meshChunk: Chunk): void {
   geometry.setIndex(meshData.indices);
   geometry.computeBoundingSphere();
 
-  terrainMesh = new THREE.Mesh(
+  const mesh = new THREE.Mesh(
     geometry,
     new THREE.MeshLambertMaterial({ vertexColors: true })
   );
-  terrainMesh.castShadow = false;
-  terrainMesh.receiveShadow = true;
-  terrain.add(terrainMesh);
+  const origin = chunkWorldOrigin(meshChunk.coord);
+  mesh.position.copy(origin);
+  mesh.castShadow = false;
+  mesh.receiveShadow = true;
+
+  const boundary = createChunkBoundary(origin);
+  terrain.add(mesh);
+  terrain.add(boundary);
+  renderedChunks.set(chunkId(meshChunk.coord), {
+    chunk: meshChunk,
+    mesh,
+    boundary
+  });
 }
 
 function resize(): void {
@@ -171,6 +193,7 @@ function animate(): void {
     movementInputFromKeys(pressedKeys),
     deltaSeconds
   );
+  syncVisibleChunks();
 
   const lookDirection = new THREE.Vector3(
     Math.sin(playerCamera.yaw) * Math.cos(playerCamera.pitch),
@@ -216,15 +239,7 @@ function isPointerLocked(): boolean {
 }
 
 function updateTargetedBlock(lookDirection: THREE.Vector3): void {
-  targetedBlock = raycastChunk(chunk, {
-    origin: {
-      x: camera.position.x - terrain.position.x,
-      y: camera.position.y - terrain.position.y,
-      z: camera.position.z - terrain.position.z
-    },
-    direction: lookDirection,
-    maxDistance: 8
-  });
+  targetedBlock = findTargetedBlock(lookDirection);
 
   if (targetedBlock === undefined) {
     highlight.visible = false;
@@ -232,9 +247,9 @@ function updateTargetedBlock(lookDirection: THREE.Vector3): void {
   }
 
   highlight.position.set(
-    terrain.position.x + targetedBlock.position.x + 0.5,
-    terrain.position.y + targetedBlock.position.y + 0.5,
-    terrain.position.z + targetedBlock.position.z + 0.5
+    targetedBlock.origin.x + targetedBlock.localTarget.position.x + 0.5,
+    targetedBlock.origin.y + targetedBlock.localTarget.position.y + 0.5,
+    targetedBlock.origin.z + targetedBlock.localTarget.position.z + 0.5
   );
   highlight.visible = true;
 }
@@ -244,10 +259,10 @@ function mineTargetedBlock(): void {
     return;
   }
 
-  const result = mineBlock(chunk, targetedBlock.position);
+  const result = mineBlock(targetedBlock.chunk, targetedBlock.localTarget.position);
 
   if (result.changed) {
-    saveAndRebuildChunk();
+    saveAndRebuildChunk(targetedBlock.chunkKey, targetedBlock.chunk);
   }
 }
 
@@ -256,17 +271,162 @@ function placeBlockNextToTarget(): void {
     return;
   }
 
-  const result = placeBlock(chunk, targetedBlock.adjacentPosition, "grass");
+  const placement = adjacentPlacementTarget(targetedBlock);
+
+  if (placement === undefined) {
+    return;
+  }
+
+  const result = placeBlock(placement.chunk, placement.position, "grass");
 
   if (result.changed) {
-    saveAndRebuildChunk();
+    saveAndRebuildChunk(placement.chunkKey, placement.chunk);
   }
 }
 
-function saveAndRebuildChunk(): void {
-  worldStore.saveChunk(chunk);
-  chunk = worldStore.loadChunk(chunkCoord);
-  buildChunkMesh(chunk);
+function saveAndRebuildChunk(targetChunkKey: string, editedChunk: Chunk): void {
+  worldStore.saveChunk(editedChunk);
+  const restoredChunk = worldStore.loadChunk(editedChunk.coord);
+  loadedChunks.set(targetChunkKey, restoredChunk);
+  removeRenderedChunk(targetChunkKey);
+  renderChunk(restoredChunk);
+}
+
+function syncVisibleChunks(): void {
+  const center = chunkCoordFromWorldPosition(playerCamera.position);
+  const sync = syncLoadedChunks(
+    worldStore,
+    loadedChunks,
+    center,
+    VIEW_DISTANCE_CHUNKS
+  );
+  loadedChunks = sync.chunks;
+
+  for (const removedId of sync.removedIds) {
+    removeRenderedChunk(removedId);
+  }
+
+  for (const addedId of sync.addedIds) {
+    const addedChunk = loadedChunks.get(addedId);
+
+    if (addedChunk !== undefined) {
+      renderChunk(addedChunk);
+    }
+  }
+}
+
+function findTargetedBlock(lookDirection: THREE.Vector3): RenderTarget | undefined {
+  let nearest: RenderTarget | undefined;
+
+  for (const [currentChunkKey, currentChunk] of loadedChunks) {
+    const origin = chunkWorldOrigin(currentChunk.coord);
+    const localTarget = raycastChunk(currentChunk, {
+      origin: {
+        x: camera.position.x - origin.x,
+        y: camera.position.y - origin.y,
+        z: camera.position.z - origin.z
+      },
+      direction: lookDirection,
+      maxDistance: 8
+    });
+
+    if (
+      localTarget === undefined ||
+      (nearest !== undefined &&
+        localTarget.distance >= nearest.localTarget.distance)
+    ) {
+      continue;
+    }
+
+    nearest = {
+      chunkKey: currentChunkKey,
+      chunk: currentChunk,
+      origin,
+      localTarget
+    };
+  }
+
+  return nearest;
+}
+
+function adjacentPlacementTarget(
+  target: RenderTarget
+): { chunkKey: string; chunk: Chunk; position: BlockPosition } | undefined {
+  const worldPosition = {
+    x: target.origin.x + target.localTarget.adjacentPosition.x,
+    y: target.origin.y + target.localTarget.adjacentPosition.y,
+    z: target.origin.z + target.localTarget.adjacentPosition.z
+  };
+
+  if (worldPosition.y < 0 || worldPosition.y >= CHUNK_SIZE) {
+    return undefined;
+  }
+
+  const coord = {
+    x: worldToChunkCoord(worldPosition.x),
+    y: 0,
+    z: worldToChunkCoord(worldPosition.z)
+  };
+  const targetChunkKey = chunkId(coord);
+  const targetChunk = loadedChunks.get(targetChunkKey);
+
+  if (targetChunk === undefined) {
+    return undefined;
+  }
+
+  return {
+    chunkKey: targetChunkKey,
+    chunk: targetChunk,
+    position: {
+      x: localBlockCoord(worldPosition.x),
+      y: localBlockCoord(worldPosition.y),
+      z: localBlockCoord(worldPosition.z)
+    }
+  };
+}
+
+function removeRenderedChunk(targetChunkKey: string): void {
+  const rendered = renderedChunks.get(targetChunkKey);
+
+  if (rendered === undefined) {
+    return;
+  }
+
+  terrain.remove(rendered.mesh);
+  terrain.remove(rendered.boundary);
+  rendered.mesh.geometry.dispose();
+  rendered.boundary.geometry.dispose();
+  disposeMaterial(rendered.mesh.material);
+  disposeMaterial(rendered.boundary.material);
+  renderedChunks.delete(targetChunkKey);
+}
+
+function createChunkBoundary(origin: THREE.Vector3): THREE.LineSegments {
+  const geometry = new THREE.EdgesGeometry(
+    new THREE.BoxGeometry(CHUNK_SIZE, CHUNK_SIZE, CHUNK_SIZE)
+  );
+  const boundary = new THREE.LineSegments(
+    geometry,
+    new THREE.LineBasicMaterial({
+      color: 0xd7f3ff,
+      transparent: true,
+      opacity: 0.16
+    })
+  );
+  boundary.position.set(
+    origin.x + CHUNK_SIZE / 2,
+    origin.y + CHUNK_SIZE / 2,
+    origin.z + CHUNK_SIZE / 2
+  );
+  return boundary;
+}
+
+function chunkWorldOrigin(coord: { x: number; y: number; z: number }): THREE.Vector3 {
+  return new THREE.Vector3(
+    coord.x * CHUNK_SIZE,
+    coord.y * CHUNK_SIZE,
+    coord.z * CHUNK_SIZE
+  );
 }
 
 function disposeMaterial(material: THREE.Material | THREE.Material[]): void {

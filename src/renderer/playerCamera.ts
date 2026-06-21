@@ -30,7 +30,7 @@ export const MAX_PITCH = Math.PI / 2 - 0.01;
 
 export function createDefaultPlayerCamera(): PlayerCameraState {
   return {
-    position: { x: 0, y: 10, z: 18 },
+    position: { x: 8, y: 10, z: 24 },
     yaw: 0,
     pitch: -0.35
   };

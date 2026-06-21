@@ -20,6 +20,7 @@ A desktop/browser WebGL voxel prototype where the player can move through a dete
 - [x] Culled chunk mesh data rendered through Three.js.
 - [x] Basic no-clip first-person camera controls.
 - [x] Block targeting, mining, placing, and edited chunk saving.
+- [x] Multi-chunk streaming around the player.
 
 ## Milestone 1: Render Real Voxel Meshes
 
@@ -74,12 +75,16 @@ build emitted Vite's Three.js bundle-size warning but completed successfully.
 
 Goal: let the player move beyond the first island chunk.
 
-- [ ] Load chunks around the player.
-- [ ] Unload or hide distant chunks.
-- [ ] Generate missing chunks deterministically.
-- [ ] Preserve saved edits while moving between chunks.
-- [ ] Add simple chunk boundary/debug overlay.
-- [ ] Add terrain generation performance budget tests.
+- [x] Load chunks around the player.
+- [x] Unload or hide distant chunks.
+- [x] Generate missing chunks deterministically.
+- [x] Preserve saved edits while moving between chunks.
+- [x] Add simple chunk boundary/debug overlay.
+- [x] Add terrain generation performance budget tests.
+
+Manual verification note: on 2026-06-21, `npm run typecheck`, `npm test`, and
+`npm run build` passed after adding multi-chunk streaming. The production build
+emitted Vite's Three.js bundle-size warning but completed successfully.
 
 ## Milestone 5: Electron App Baseline
 
@@ -144,8 +149,8 @@ Goal: a tiny but complete loop.
 
 ## Immediate Next Step
 
-Start Milestone 4:
+Start Milestone 5:
 
-- [ ] Load chunks around the player.
-- [ ] Unload or hide distant chunks.
-- [ ] Generate missing chunks deterministically.
+- [ ] Resolve or document required Linux system libraries for Electron.
+- [ ] Add app config defaults.
+- [ ] Add tests for config load/save.
