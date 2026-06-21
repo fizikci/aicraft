@@ -21,6 +21,7 @@ A desktop/browser WebGL voxel prototype where the player can move through a dete
 - [x] Basic no-clip first-person camera controls.
 - [x] Block targeting, mining, placing, and edited chunk saving.
 - [x] Multi-chunk streaming around the player.
+- [x] Electron app baseline with config and preload contracts.
 
 ## Milestone 1: Render Real Voxel Meshes
 
@@ -90,13 +91,19 @@ emitted Vite's Three.js bundle-size warning but completed successfully.
 
 Goal: make the desktop app path real, not just scaffolded.
 
-- [ ] Resolve or document required Linux system libraries for Electron.
-- [ ] Add app config defaults.
-- [ ] Add tests for config load/save.
-- [ ] Add preload API contract tests.
-- [ ] Confirm renderer cannot access Node globals directly.
-- [ ] Open the Vite renderer inside Electron locally.
-- [ ] Package local save directory decisions.
+- [x] Resolve or document required Linux system libraries for Electron.
+- [x] Add app config defaults.
+- [x] Add tests for config load/save.
+- [x] Add preload API contract tests.
+- [x] Confirm renderer cannot access Node globals directly.
+- [x] Open the Vite renderer inside Electron locally.
+- [x] Package local save directory decisions.
+
+Manual verification note: on 2026-06-21, `npm run typecheck`, `npm test`,
+`npm run build`, and a timed `npm run dev` smoke passed after adding the
+Electron baseline. The dev script now keeps Vite on port 5173 and unsets
+`ELECTRON_RUN_AS_NODE` for Electron. The production build emitted Vite's
+Three.js bundle-size warning but completed successfully.
 
 ## Milestone 6: AI Director In The Game Loop
 
@@ -149,8 +156,8 @@ Goal: a tiny but complete loop.
 
 ## Immediate Next Step
 
-Start Milestone 5:
+Start Milestone 6:
 
-- [ ] Resolve or document required Linux system libraries for Electron.
-- [ ] Add app config defaults.
-- [ ] Add tests for config load/save.
+- [ ] Add a debug panel for AI requests and tool calls.
+- [ ] Trigger region enrichment when entering a new region.
+- [ ] Display region name/theme from `tag_region`.

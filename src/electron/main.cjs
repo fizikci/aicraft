@@ -1,12 +1,19 @@
 const { app, BrowserWindow } = require("electron");
 const path = require("node:path");
+const fs = require("node:fs");
+
+const { loadAppConfig, saveDirectory } = require("./appConfig.cjs");
 
 const isDev = process.env.NODE_ENV !== "production";
 
+app.commandLine.appendSwitch("ignore-gpu-blocklist");
+
 function createWindow() {
+  const config = loadAppConfig(app.getPath("userData"));
+
   const window = new BrowserWindow({
-    width: 1280,
-    height: 800,
+    width: config.window.width,
+    height: config.window.height,
     backgroundColor: "#101820",
     webPreferences: {
       contextIsolation: true,
@@ -23,6 +30,7 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  fs.mkdirSync(saveDirectory(app.getPath("userData")), { recursive: true });
   createWindow();
 
   app.on("activate", () => {
