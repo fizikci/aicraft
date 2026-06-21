@@ -1,7 +1,8 @@
 import * as THREE from "three";
 
 import { CHUNK_SIZE } from "../world/constants";
-import { generateChunk, type BlockId } from "../world/terrain";
+import { generateChunkMeshData } from "../world/chunkMesh";
+import { generateChunk } from "../world/terrain";
 import "./style.css";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#game");
@@ -80,66 +81,30 @@ function buildChunkMesh(): void {
     seed: "first-playable-view",
     coord: { x: 0, y: 0, z: 0 }
   });
-  const geometry = new THREE.BoxGeometry(1, 1, 1);
-  const meshes = new Map<BlockId, THREE.InstancedMesh>();
-  const counts = new Map<BlockId, number>();
+  const meshData = generateChunkMeshData(chunk);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(meshData.positions, 3)
+  );
+  geometry.setAttribute(
+    "normal",
+    new THREE.Float32BufferAttribute(meshData.normals, 3)
+  );
+  geometry.setAttribute(
+    "color",
+    new THREE.Float32BufferAttribute(meshData.colors, 3)
+  );
+  geometry.setIndex(meshData.indices);
+  geometry.computeBoundingSphere();
 
-  for (const block of ["grass", "dirt", "stone"] as const) {
-    const mesh = new THREE.InstancedMesh(
-      geometry,
-      new THREE.MeshLambertMaterial({ color: blockColor(block) }),
-      chunk.blocks.filter((item) => item === block).length
-    );
-    mesh.count = 0;
-    mesh.castShadow = false;
-    mesh.receiveShadow = true;
-    meshes.set(block, mesh);
-    counts.set(block, 0);
-    terrain.add(mesh);
-  }
-
-  const matrix = new THREE.Matrix4();
-
-  for (let y = 0; y < CHUNK_SIZE; y += 1) {
-    for (let z = 0; z < CHUNK_SIZE; z += 1) {
-      for (let x = 0; x < CHUNK_SIZE; x += 1) {
-        const block = chunk.getBlock(x, y, z);
-
-        if (block === "air") {
-          continue;
-        }
-
-        const mesh = meshes.get(block);
-        const index = counts.get(block) ?? 0;
-
-        if (mesh === undefined) {
-          continue;
-        }
-
-        matrix.makeTranslation(x + 0.5, y + 0.5, z + 0.5);
-        mesh.setMatrixAt(index, matrix);
-        counts.set(block, index + 1);
-      }
-    }
-  }
-
-  for (const [block, mesh] of meshes) {
-    mesh.count = counts.get(block) ?? 0;
-    mesh.instanceMatrix.needsUpdate = true;
-  }
-}
-
-function blockColor(block: BlockId): number {
-  switch (block) {
-    case "grass":
-      return 0x4f9a3a;
-    case "dirt":
-      return 0x7a5133;
-    case "stone":
-      return 0x7d858c;
-    case "air":
-      return 0x000000;
-  }
+  const mesh = new THREE.Mesh(
+    geometry,
+    new THREE.MeshLambertMaterial({ vertexColors: true })
+  );
+  mesh.castShadow = false;
+  mesh.receiveShadow = true;
+  terrain.add(mesh);
 }
 
 function resize(): void {

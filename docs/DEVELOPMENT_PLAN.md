@@ -17,17 +17,23 @@ A desktop/browser WebGL voxel prototype where the player can move through a dete
 - [x] AI tools: `tag_region`, `ask_player`, `remember_world_fact`, `write_lore`.
 - [x] First WebGL renderer showing one generated chunk.
 - [x] Electron shell scaffolded.
+- [x] Culled chunk mesh data rendered through Three.js.
 
 ## Milestone 1: Render Real Voxel Meshes
 
 Goal: replace cube-per-block rendering with chunk mesh data that can scale to many chunks.
 
-- [ ] Add mesh-generation tests for non-empty chunk mesh output.
-- [ ] Add mesh-generation tests proving air blocks emit no faces.
-- [ ] Add mesh-generation tests proving faces between solid blocks are culled.
-- [ ] Implement chunk-to-mesh data generation.
-- [ ] Swap renderer from instanced full cubes to generated mesh data.
-- [ ] Add a simple visual smoke check or manual verification note.
+- [x] Add mesh-generation tests for non-empty chunk mesh output.
+- [x] Add mesh-generation tests proving air blocks emit no faces.
+- [x] Add mesh-generation tests proving faces between solid blocks are culled.
+- [x] Implement chunk-to-mesh data generation.
+- [x] Swap renderer from instanced full cubes to generated mesh data.
+- [x] Add a simple visual smoke check or manual verification note.
+
+Manual verification note: on 2026-06-20, `npm run typecheck`, `npm test`, and
+`npm run build` passed after the renderer was switched to generated culled mesh
+data. The production build emitted Vite's Three.js bundle-size warning but
+completed successfully.
 
 ## Milestone 2: Basic Player Camera
 
@@ -126,8 +132,8 @@ Goal: a tiny but complete loop.
 
 ## Immediate Next Step
 
-Start Milestone 1:
+Start Milestone 2:
 
-- [ ] Add failing mesh-generation tests.
-- [ ] Implement culled chunk mesh data.
-- [ ] Use the mesh data in the renderer.
+- [ ] Add keyboard state handling for movement.
+- [ ] Add pointer-lock mouse look.
+- [ ] Add a no-clip/fly camera for fast iteration.
