@@ -34,6 +34,7 @@ export interface TestWorld {
   getRegion(regionId: string): Region | undefined;
   tagRegion(regionId: string, region: Region): void;
   askPlayer(input: PlayerQuestionInput): void;
+  getPendingQuestion(questionId: string): PlayerQuestionInput | undefined;
   answerNpcQuestion(input: PlayerAnswerInput): void;
   getAnsweredNpcQuestions(regionId: string): AnsweredNpcQuestion[];
 }
@@ -56,6 +57,14 @@ export function createTestWorld(): TestWorld {
 
     askPlayer(input: PlayerQuestionInput): void {
       questions.set(input.questionId, input);
+    },
+
+    getPendingQuestion(questionId: string): PlayerQuestionInput | undefined {
+      if (answers.has(questionId)) {
+        return undefined;
+      }
+
+      return questions.get(questionId);
     },
 
     answerNpcQuestion(input: PlayerAnswerInput): void {

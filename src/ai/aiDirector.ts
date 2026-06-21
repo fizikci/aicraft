@@ -57,6 +57,20 @@ export class AiDirector {
         this.world.tagRegion(regionId, { name, theme });
       }
     });
+
+    this.registry.register({
+      name: "ask_player",
+      description: "Let an NPC ask the player a short question.",
+      schema: z.object({
+        questionId: z.string().min(1).max(120),
+        npcId: z.string().min(1).max(120),
+        regionId: z.string().min(1).max(120),
+        prompt: z.string().min(1).max(280)
+      }),
+      handler: ({ questionId, npcId, regionId, prompt }) => {
+        this.world.askPlayer({ questionId, npcId, regionId, prompt });
+      }
+    });
   }
 
   async enrichRegion(input: EnrichRegionInput): Promise<EnrichRegionResult> {

@@ -118,4 +118,76 @@ describe("AI Director", () => {
       theme: "abandoned observatory"
     });
   });
+
+  it("applies a valid ask_player tool call from a fake provider", async () => {
+    const world = createTestWorld();
+    const director = new AiDirector({
+      provider: {
+        generate: async () => ({
+          toolCalls: [
+            {
+              name: "ask_player",
+              arguments: {
+                questionId: "q-ridge",
+                npcId: "npc-cartographer",
+                regionId: "spawn",
+                prompt: "What should the ridge be hiding?"
+              }
+            }
+          ]
+        })
+      },
+      world
+    });
+
+    const result = await director.enrichRegion({ regionId: "spawn" });
+
+    expect(result.ok).toBe(true);
+    expect(world.getPendingQuestion("q-ridge")).toMatchObject({
+      questionId: "q-ridge",
+      npcId: "npc-cartographer",
+      regionId: "spawn",
+      prompt: "What should the ridge be hiding?"
+    });
+    expect(world.aiLog).toContainEqual(
+      expect.objectContaining({
+        toolName: "ask_player",
+        ok: true
+      })
+    );
+  });
+
+  it("rejects ask_player prompts that are too long", async () => {
+    const world = createTestWorld();
+    const director = new AiDirector({
+      provider: {
+        generate: async () => ({
+          toolCalls: [
+            {
+              name: "ask_player",
+              arguments: {
+                questionId: "q-too-long",
+                npcId: "npc-cartographer",
+                regionId: "spawn",
+                prompt: "x".repeat(281)
+              }
+            }
+          ]
+        })
+      },
+      world
+    });
+
+    const result = await director.enrichRegion({ regionId: "spawn" });
+
+    expect(result.ok).toBe(true);
+    expect(world.getPendingQuestion("q-too-long")).toBeUndefined();
+    expect(world.aiLog).toContainEqual(
+      expect.objectContaining({
+        toolName: "ask_player",
+        ok: false,
+        errorCode: "INVALID_ARGUMENTS"
+      })
+    );
+  });
 });
