@@ -23,6 +23,12 @@ export interface AnsweredNpcQuestion {
   answer: string;
 }
 
+export interface WorldFact {
+  factId: string;
+  regionId: string;
+  text: string;
+}
+
 export interface AiLogEntry {
   toolName: string;
   ok: boolean;
@@ -37,12 +43,15 @@ export interface TestWorld {
   getPendingQuestion(questionId: string): PlayerQuestionInput | undefined;
   answerNpcQuestion(input: PlayerAnswerInput): void;
   getAnsweredNpcQuestions(regionId: string): AnsweredNpcQuestion[];
+  rememberWorldFact(fact: WorldFact): void;
+  getWorldFacts(regionId: string): WorldFact[];
 }
 
 export function createTestWorld(): TestWorld {
   const regions = new Map<string, Region>();
   const questions = new Map<string, PlayerQuestionInput>();
   const answers = new Map<string, string>();
+  const worldFacts = new Map<string, WorldFact>();
 
   return {
     aiLog: [],
@@ -93,6 +102,16 @@ export function createTestWorld(): TestWorld {
           }
         ];
       });
+    },
+
+    rememberWorldFact(fact: WorldFact): void {
+      worldFacts.set(fact.factId, fact);
+    },
+
+    getWorldFacts(regionId: string): WorldFact[] {
+      return Array.from(worldFacts.values()).filter(
+        (fact) => fact.regionId === regionId
+      );
     }
   };
 }

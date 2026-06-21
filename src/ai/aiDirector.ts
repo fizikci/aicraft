@@ -10,6 +10,10 @@ export interface AiProviderResponse {
 
 export interface AiDirectorContext {
   regionId: string;
+  worldFacts: Array<{
+    factId: string;
+    text: string;
+  }>;
   npcAnswers: Array<{
     questionId: string;
     npcId: string;
@@ -71,11 +75,27 @@ export class AiDirector {
         this.world.askPlayer({ questionId, npcId, regionId, prompt });
       }
     });
+
+    this.registry.register({
+      name: "remember_world_fact",
+      description: "Store durable world lore for future AI context.",
+      schema: z.object({
+        factId: z.string().min(1).max(120),
+        regionId: z.string().min(1).max(120),
+        text: z.string().min(1).max(500)
+      }),
+      handler: ({ factId, regionId, text }) => {
+        this.world.rememberWorldFact({ factId, regionId, text });
+      }
+    });
   }
 
   async enrichRegion(input: EnrichRegionInput): Promise<EnrichRegionResult> {
     const context: AiDirectorContext = {
       regionId: input.regionId,
+      worldFacts: this.world
+        .getWorldFacts(input.regionId)
+        .map(({ factId, text }) => ({ factId, text })),
       npcAnswers: this.world
         .getAnsweredNpcQuestions(input.regionId)
         .map(({ questionId, npcId, prompt, answer }) => ({

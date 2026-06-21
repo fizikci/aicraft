@@ -190,4 +190,105 @@ describe("AI Director", () => {
       })
     );
   });
+
+  it("applies a valid remember_world_fact tool call from a fake provider", async () => {
+    const world = createTestWorld();
+    const director = new AiDirector({
+      provider: {
+        generate: async () => ({
+          toolCalls: [
+            {
+              name: "remember_world_fact",
+              arguments: {
+                factId: "fact-signal-road",
+                regionId: "spawn",
+                text: "The eastern ridge was once used as a signal road."
+              }
+            }
+          ]
+        })
+      },
+      world
+    });
+
+    const result = await director.enrichRegion({ regionId: "spawn" });
+
+    expect(result.ok).toBe(true);
+    expect(world.getWorldFacts("spawn")).toContainEqual({
+      factId: "fact-signal-road",
+      regionId: "spawn",
+      text: "The eastern ridge was once used as a signal road."
+    });
+    expect(world.aiLog).toContainEqual(
+      expect.objectContaining({
+        toolName: "remember_world_fact",
+        ok: true
+      })
+    );
+  });
+
+  it("includes remembered world facts in the next AI Director request", async () => {
+    const world = createTestWorld();
+    world.rememberWorldFact({
+      factId: "fact-observatory",
+      regionId: "spawn",
+      text: "A cracked observatory lens is buried under the hill."
+    });
+
+    let capturedContext: unknown;
+    const director = new AiDirector({
+      provider: {
+        generate: async (context) => {
+          capturedContext = context;
+          return { toolCalls: [] };
+        }
+      },
+      world
+    });
+
+    await director.enrichRegion({ regionId: "spawn" });
+
+    expect(capturedContext).toMatchObject({
+      regionId: "spawn",
+      worldFacts: [
+        {
+          factId: "fact-observatory",
+          text: "A cracked observatory lens is buried under the hill."
+        }
+      ]
+    });
+  });
+
+  it("rejects remembered world facts that are too long", async () => {
+    const world = createTestWorld();
+    const director = new AiDirector({
+      provider: {
+        generate: async () => ({
+          toolCalls: [
+            {
+              name: "remember_world_fact",
+              arguments: {
+                factId: "fact-too-long",
+                regionId: "spawn",
+                text: "x".repeat(501)
+              }
+            }
+          ]
+        })
+      },
+      world
+    });
+
+    const result = await director.enrichRegion({ regionId: "spawn" });
+
+    expect(result.ok).toBe(true);
+    expect(world.getWorldFacts("spawn")).toEqual([]);
+    expect(world.aiLog).toContainEqual(
+      expect.objectContaining({
+        toolName: "remember_world_fact",
+        ok: false,
+        errorCode: "INVALID_ARGUMENTS"
+      })
+    );
+  });
 });
