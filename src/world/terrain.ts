@@ -7,6 +7,7 @@ export interface Chunk {
   coord: ChunkCoord;
   blocks: BlockId[];
   getBlock(x: number, y: number, z: number): BlockId;
+  setBlock(x: number, y: number, z: number, block: BlockId): void;
 }
 
 export interface GenerateChunkInput {
@@ -47,6 +48,15 @@ class GeneratedChunk implements Chunk {
     assertInChunkBounds(x, y, z);
     return this.blocks[blockIndex(x, y, z)] ?? "air";
   }
+
+  setBlock(x: number, y: number, z: number, block: BlockId): void {
+    assertInChunkBounds(x, y, z);
+    this.blocks[blockIndex(x, y, z)] = block;
+  }
+}
+
+export function createChunk(coord: ChunkCoord, blocks: BlockId[]): Chunk {
+  return new GeneratedChunk(coord, [...blocks]);
 }
 
 function terrainHeight(seed: string, worldX: number, worldZ: number): number {
