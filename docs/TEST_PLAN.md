@@ -13,27 +13,27 @@ This test plan is ordered for test-driven development. Each item should become a
 
 ## Phase 2: World Coordinates And Chunks
 
-1. World positions map to stable chunk coordinates.
-2. Negative world positions map to correct negative chunk coordinates.
-3. Local block coordinates are always within chunk bounds.
-4. Chunk IDs are stable string keys from chunk coordinates.
-5. Neighboring chunk IDs can be derived in the four horizontal directions.
+- [x] World positions map to stable chunk coordinates.
+- [x] Negative world positions map to correct negative chunk coordinates.
+- [x] Local block coordinates are always within chunk bounds.
+- [x] Chunk IDs are stable string keys from chunk coordinates.
+- [x] Neighboring chunk IDs can be derived in the four horizontal directions.
 
 ## Phase 3: Deterministic Terrain
 
-1. The same seed and chunk coordinate generate identical blocks.
-2. Different seeds generate different terrain for the same chunk coordinate.
-3. A generated chunk always includes a solid ground layer.
-4. A generated chunk does not place blocks outside chunk bounds.
-5. Terrain generation finishes within a small performance budget.
+- [x] The same seed and chunk coordinate generate identical blocks.
+- [x] Different seeds generate different terrain for the same chunk coordinate.
+- [x] A generated chunk always includes a solid ground layer.
+- [ ] A generated chunk does not place blocks outside chunk bounds.
+- [ ] Terrain generation finishes within a small performance budget.
 
 ## Phase 4: Chunk Storage And Persistence
 
-1. A generated chunk can be serialized and deserialized without block changes.
-2. A modified block remains modified after saving and loading.
-3. Saving one chunk does not mutate neighboring chunks.
-4. Missing chunk data falls back to deterministic generation.
-5. Corrupt save data is rejected with a recoverable error.
+- [x] A generated chunk can be serialized and deserialized without block changes.
+- [x] A modified block remains modified after saving and loading.
+- [x] Saving one chunk does not mutate neighboring chunks.
+- [x] Missing chunk data falls back to deterministic generation.
+- [x] Corrupt save data is rejected with a recoverable error.
 
 ## Phase 5: Player Interaction Rules
 
@@ -45,34 +45,34 @@ This test plan is ordered for test-driven development. Each item should become a
 
 ## Phase 6: AI Tool Runtime
 
-1. Registered tools have names, descriptions, input schemas, and handlers.
-2. Unknown tool calls are rejected.
-3. Invalid tool arguments are rejected before handler execution.
-4. Tool handlers return structured success or failure results.
-5. Tool calls are logged with request ID, timestamp, arguments, and result.
+- [~] Registered tools have names, descriptions, input schemas, and handlers.
+- [x] Unknown tool calls are rejected.
+- [x] Invalid tool arguments are rejected before handler execution.
+- [x] Tool handlers return structured success or failure results.
+- [ ] Tool calls are logged with request ID, timestamp, arguments, and result.
 
 ## Phase 7: AI Director Contract
 
-1. A region enrichment request builds compact context from world state.
-2. The AI Director can run with a fake LLM provider in tests.
-3. Valid fake tool calls are applied to the world.
-4. Invalid fake tool calls are logged and skipped.
-5. LLM timeout returns a playable fallback result.
-6. Repeated enrichment of the same region is idempotent unless explicitly refreshed.
+- [x] A region enrichment request builds compact context from world state.
+- [x] The AI Director can run with a fake LLM provider in tests.
+- [x] Valid fake tool calls are applied to the world.
+- [x] Invalid fake tool calls are logged and skipped.
+- [ ] LLM timeout returns a playable fallback result.
+- [ ] Repeated enrichment of the same region is idempotent unless explicitly refreshed.
 
 ## Phase 8: World Enrichment Tools
 
-1. `tag_region` stores a stable region name and theme.
-2. `remember_world_fact` persists durable lore.
-3. `write_lore` creates short inspectable text attached to a region object.
-4. `place_structure` validates type, size, palette, and placement budget.
-5. `place_structure` applies a structure through deterministic engine code.
-6. `create_npc` adds an NPC with bounded dialogue seed and region association.
-7. `create_quest` adds a lightweight quest tied to an existing region object.
-8. `ask_player` creates a pending NPC question with bounded prompt text.
-9. A player answer is attached to the originating NPC question.
-10. A player answer is included in the next relevant AI Director context.
-11. A player answer can influence a later scenario tool call in fake-provider tests.
+- [x] `tag_region` stores a stable region name and theme.
+- [ ] `remember_world_fact` persists durable lore.
+- [ ] `write_lore` creates short inspectable text attached to a region object.
+- [ ] `place_structure` validates type, size, palette, and placement budget.
+- [ ] `place_structure` applies a structure through deterministic engine code.
+- [ ] `create_npc` adds an NPC with bounded dialogue seed and region association.
+- [ ] `create_quest` adds a lightweight quest tied to an existing region object.
+- [x] `ask_player` creates a pending NPC question with bounded prompt text.
+- [x] A player answer is attached to the originating NPC question.
+- [x] A player answer is included in the next relevant AI Director context.
+- [x] A player answer can influence a later scenario tool call in fake-provider tests.
 
 ## Phase 9: Rendering Smoke Tests
 

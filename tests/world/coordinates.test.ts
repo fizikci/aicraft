@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { CHUNK_SIZE } from "@/world/constants";
 import {
   chunkId,
+  horizontalNeighborCoords,
   localBlockCoord,
   worldToChunkCoord
 } from "@/world/coordinates";
@@ -32,5 +33,14 @@ describe("world coordinates", () => {
     expect(chunkId({ x: 0, y: 0, z: 0 })).toBe("0:0:0");
     expect(chunkId({ x: 12, y: -1, z: 3 })).toBe("12:-1:3");
     expect(chunkId({ x: -4, y: 2, z: -99 })).toBe("-4:2:-99");
+  });
+
+  it("derives neighboring chunk coordinates in the four horizontal directions", () => {
+    expect(horizontalNeighborCoords({ x: 3, y: 1, z: -2 })).toEqual({
+      north: { x: 3, y: 1, z: -3 },
+      south: { x: 3, y: 1, z: -1 },
+      east: { x: 4, y: 1, z: -2 },
+      west: { x: 2, y: 1, z: -2 }
+    });
   });
 });
