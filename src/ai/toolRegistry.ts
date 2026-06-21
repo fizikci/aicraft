@@ -28,11 +28,50 @@ export interface ToolDefinition<TInput = unknown> {
 }
 
 export class ToolRegistry {
-  register<TInput>(_definition: ToolDefinition<TInput>): void {
-    throw new Error("ToolRegistry.register is not implemented yet");
+  private readonly tools = new Map<string, ToolDefinition>();
+
+  register<TInput>(definition: ToolDefinition<TInput>): void {
+    this.tools.set(definition.name, definition as ToolDefinition);
   }
 
-  async call(_toolCall: ToolCall): Promise<ToolResult> {
-    throw new Error("ToolRegistry.call is not implemented yet");
+  async call(toolCall: ToolCall): Promise<ToolResult> {
+    const tool = this.tools.get(toolCall.name);
+
+    if (tool === undefined) {
+      return {
+        ok: false,
+        error: {
+          code: "UNKNOWN_TOOL",
+          message: `Unknown tool: ${toolCall.name}`
+        }
+      };
+    }
+
+    const parsed = tool.schema.safeParse(toolCall.arguments);
+
+    if (!parsed.success) {
+      return {
+        ok: false,
+        error: {
+          code: "INVALID_ARGUMENTS",
+          message: parsed.error.message
+        }
+      };
+    }
+
+    try {
+      return {
+        ok: true,
+        value: await tool.handler(parsed.data)
+      };
+    } catch (error) {
+      return {
+        ok: false,
+        error: {
+          code: "HANDLER_ERROR",
+          message: error instanceof Error ? error.message : "Tool handler failed"
+        }
+      };
+    }
   }
 }
