@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 import { createDemoAiProvider, GameAiRuntime } from "../ai/gameAiRuntime";
+import { shouldHandleGameKeyboardInput } from "./inputFocus";
 import {
   applyMouseLook,
   createDefaultPlayerCamera,
@@ -115,7 +116,7 @@ let lastFrameTime = performance.now();
 
 gameCanvas.addEventListener("pointerdown", (event) => {
   if (!isPointerLocked()) {
-    void gameCanvas.requestPointerLock();
+    void requestGamePointerLock();
     return;
   }
 
@@ -165,6 +166,10 @@ document.addEventListener("mousemove", (event) => {
 });
 
 window.addEventListener("keydown", (event) => {
+  if (!shouldHandleGameKeyboardInput(event.target)) {
+    return;
+  }
+
   if (event.repeat) {
     return;
   }
@@ -181,6 +186,11 @@ window.addEventListener("keydown", (event) => {
 });
 
 window.addEventListener("keyup", (event) => {
+  if (!shouldHandleGameKeyboardInput(event.target)) {
+    pressedKeys.clear();
+    return;
+  }
+
   if (isMovementKey(event.code)) {
     event.preventDefault();
     pressedKeys.delete(event.code);
@@ -291,6 +301,18 @@ function isMovementKey(code: string): boolean {
 
 function isPointerLocked(): boolean {
   return document.pointerLockElement === gameCanvas;
+}
+
+async function requestGamePointerLock(): Promise<void> {
+  const requestPointerLock = gameCanvas.requestPointerLock as (
+    options?: { unadjustedMovement?: boolean }
+  ) => Promise<void> | void;
+
+  try {
+    await requestPointerLock.call(gameCanvas, { unadjustedMovement: true });
+  } catch {
+    await requestPointerLock.call(gameCanvas);
+  }
 }
 
 function updateTargetedBlock(lookDirection: THREE.Vector3): void {

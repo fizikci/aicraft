@@ -54,8 +54,17 @@ describe("player camera controls", () => {
     const camera = createDefaultPlayerCamera();
     const moved = applyMouseLook(camera, { movementX: 20, movementY: -2000 });
 
-    expect(moved.yaw).toBeLessThan(camera.yaw);
+    expect(moved.yaw).toBeGreaterThan(camera.yaw);
+    expect(moved.pitch).toBeGreaterThan(camera.pitch);
     expect(moved.pitch).toBeLessThanOrEqual(Math.PI / 2 - 0.01);
+  });
+
+  it("clamps extreme mouse movement events", () => {
+    const camera = createDefaultPlayerCamera();
+    const normal = applyMouseLook(camera, { movementX: 80, movementY: 80 });
+    const extreme = applyMouseLook(camera, { movementX: 8000, movementY: 8000 });
+
+    expect(extreme).toEqual(normal);
   });
 });
 

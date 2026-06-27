@@ -25,7 +25,8 @@ export interface MouseLookInput {
 }
 
 export const PLAYER_MOVE_SPEED = 10;
-export const MOUSE_SENSITIVITY = 0.0025;
+export const MOUSE_SENSITIVITY = 0.0015;
+export const MAX_MOUSE_MOVEMENT = 80;
 export const MAX_PITCH = Math.PI / 2 - 0.01;
 
 export function createDefaultPlayerCamera(): PlayerCameraState {
@@ -71,15 +72,30 @@ export function applyMouseLook(
   camera: PlayerCameraState,
   input: MouseLookInput
 ): PlayerCameraState {
+  const movementX = clamp(
+    finiteOrZero(input.movementX),
+    -MAX_MOUSE_MOVEMENT,
+    MAX_MOUSE_MOVEMENT
+  );
+  const movementY = clamp(
+    finiteOrZero(input.movementY),
+    -MAX_MOUSE_MOVEMENT,
+    MAX_MOUSE_MOVEMENT
+  );
+
   return {
     ...camera,
-    yaw: camera.yaw - input.movementX * MOUSE_SENSITIVITY,
+    yaw: camera.yaw + movementX * MOUSE_SENSITIVITY,
     pitch: clamp(
-      camera.pitch - input.movementY * MOUSE_SENSITIVITY,
+      camera.pitch - movementY * MOUSE_SENSITIVITY,
       -MAX_PITCH,
       MAX_PITCH
     )
   };
+}
+
+function finiteOrZero(value: number): number {
+  return Number.isFinite(value) ? value : 0;
 }
 
 function clamp(value: number, min: number, max: number): number {
