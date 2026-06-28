@@ -13,6 +13,29 @@
         <strong>AICraft</strong>
         <span>Click to look. WASD moves, Space/Shift flies, R resets.</span>
       </section>
+      <section id="inventory-panel">
+        <div id="hotbar"></div>
+        <div id="crafting-controls">
+          <button id="craft-planks" type="button">Logs -> Planks</button>
+          <button id="craft-table" type="button">Planks -> Table</button>
+        </div>
+        <label id="audio-toggle-label">
+          <input id="audio-muted" type="checkbox" />
+          Mute
+        </label>
+        <label id="audio-volume-label">
+          Volume
+          <input id="audio-volume" type="range" min="0" max="1" step="0.05" value="0.45" />
+        </label>
+        <label id="debug-toggle-label">
+          <input id="debug-visible" type="checkbox" checked />
+          Debug
+        </label>
+        <label id="pause-toggle-label">
+          <input id="pause-game" type="checkbox" />
+          Pause
+        </label>
+      </section>
       <aside id="ai-panel">
         <header>
           <strong id="ai-region-name">Uncharted Region</strong>

@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { CHUNK_SIZE } from "@/world/constants";
-import { generateChunkMeshData } from "@/world/chunkMesh";
+import {
+  blockTextureTile,
+  generateChunkMeshData,
+  TEXTURE_TILES
+} from "@/world/chunkMesh";
 import { createChunk, generateChunk } from "@/world/terrain";
 
 describe("chunk mesh generation", () => {
@@ -14,6 +18,7 @@ describe("chunk mesh generation", () => {
     expect(mesh.positions.length).toBeGreaterThan(0);
     expect(mesh.normals.length).toBe(mesh.positions.length);
     expect(mesh.colors.length).toBe(mesh.positions.length);
+    expect(mesh.uvs.length).toBe((mesh.positions.length / 3) * 2);
     expect(mesh.indices.length).toBeGreaterThan(0);
   });
 
@@ -26,6 +31,7 @@ describe("chunk mesh generation", () => {
     expect(mesh.positions).toEqual([]);
     expect(mesh.normals).toEqual([]);
     expect(mesh.colors).toEqual([]);
+    expect(mesh.uvs).toEqual([]);
     expect(mesh.indices).toEqual([]);
   });
 
@@ -39,6 +45,21 @@ describe("chunk mesh generation", () => {
     expect(mesh.faceCount).toBe(10);
     expect(mesh.positions).toHaveLength(10 * 4 * 3);
     expect(mesh.indices).toHaveLength(10 * 2 * 3);
+  });
+
+  it("maps textured block faces to distinct atlas tiles", () => {
+    expect(blockTextureTile("grass", [0, 1, 0])).toBe("grass_top");
+    expect(blockTextureTile("grass", [1, 0, 0])).toBe("grass_side");
+    expect(blockTextureTile("stone", [0, 1, 0])).toBe("stone");
+    expect(blockTextureTile("wood", [0, 1, 0])).toBe("wood_top");
+    expect(blockTextureTile("wood", [1, 0, 0])).toBe("wood_side");
+    expect(blockTextureTile("leaves", [1, 0, 0])).toBe("leaves");
+    expect(blockTextureTile("planks", [1, 0, 0])).toBe("planks");
+    expect(blockTextureTile("crafting_table", [1, 0, 0])).toBe(
+      "crafting_table"
+    );
+    expect(new Set(Object.values(TEXTURE_TILES).map(({ x, y }) => `${x}:${y}`)).size)
+      .toBe(Object.keys(TEXTURE_TILES).length);
   });
 });
 

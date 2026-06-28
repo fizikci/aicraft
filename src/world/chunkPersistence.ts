@@ -4,7 +4,16 @@ import { CHUNK_SIZE } from "./constants";
 import type { BlockId, Chunk } from "./terrain";
 import { createChunk } from "./terrain";
 
-const blockIdSchema = z.enum(["air", "grass", "dirt", "stone"]);
+const blockIdSchema = z.enum([
+  "air",
+  "grass",
+  "dirt",
+  "stone",
+  "wood",
+  "leaves",
+  "planks",
+  "crafting_table"
+]);
 
 const chunkSaveSchema = z.object({
   version: z.literal(1),

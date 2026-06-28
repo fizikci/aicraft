@@ -75,6 +75,83 @@ body,
   color: #b9c7ba;
 }
 
+#inventory-panel {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  display: grid;
+  gap: 8px;
+  width: min(520px, calc(100vw - 32px));
+  padding: 10px;
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: 6px;
+  background: rgb(16 24 32 / 82%);
+  color: #eef5ee;
+  font-size: 12px;
+  backdrop-filter: blur(8px);
+}
+
+#hotbar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.hotbar-slot {
+  display: grid;
+  min-height: 48px;
+  gap: 2px;
+  align-content: center;
+  padding: 5px;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 4px;
+  background: rgb(255 255 255 / 8%);
+  color: #eef5ee;
+  font: inherit;
+}
+
+.hotbar-slot.is-selected {
+  border-color: #f6f0a8;
+  background: rgb(246 240 168 / 14%);
+}
+
+.hotbar-slot strong,
+.hotbar-slot span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#crafting-controls {
+  display: flex;
+  gap: 6px;
+}
+
+#crafting-controls button,
+#ai-generate-region {
+  padding: 7px 10px;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 4px;
+  background: rgb(255 255 255 / 10%);
+  color: #eef5ee;
+  font-weight: 700;
+}
+
+#audio-toggle-label,
+#audio-volume-label,
+#debug-toggle-label,
+#pause-toggle-label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: #b9c7ba;
+}
+
+#audio-volume {
+  min-width: 0;
+  flex: 1;
+}
+
 #ai-panel {
   position: fixed;
   right: 16px;
@@ -165,10 +242,4 @@ body,
 #ai-generate-region {
   width: 100%;
   margin: 0 0 8px;
-  padding: 7px 10px;
-  border: 1px solid rgb(255 255 255 / 18%);
-  border-radius: 4px;
-  background: rgb(255 255 255 / 10%);
-  color: #eef5ee;
-  font-weight: 700;
 }

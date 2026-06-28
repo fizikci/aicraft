@@ -80,11 +80,15 @@ Current block IDs are:
 - `grass`
 - `dirt`
 - `stone`
+- `wood`
+- `leaves`
+- `planks`
+- `crafting_table`
 
 Terrain generation is deterministic. Given the same seed and chunk coordinate,
-`generateChunk()` will produce the same blocks. This allows missing chunks to be
-regenerated while edited chunks can override generated terrain through
-`WorldStore`.
+`generateChunk()` will produce the same blocks, including hills, exposed stone,
+and deterministic trees. This allows missing chunks to be regenerated while
+edited chunks can override generated terrain through `WorldStore`.
 
 ### Chunk Rendering
 
@@ -94,9 +98,10 @@ The rendering path is:
 2. `generateChunkMeshData(chunk)` scans all blocks in the chunk.
 3. Air blocks emit no geometry.
 4. Solid blocks emit only faces exposed to air or chunk boundaries.
-5. `src/renderer/main.ts` turns the mesh data into a Three.js
+5. Mesh generation emits UV coordinates into a procedural texture atlas.
+6. `src/renderer/main.ts` turns the mesh data into a Three.js
    `BufferGeometry`.
-6. The mesh is placed at `chunk.coord * CHUNK_SIZE`.
+7. The mesh is placed at `chunk.coord * CHUNK_SIZE`.
 
 The important optimization is face culling in `src/world/chunkMesh.ts`. Faces
 between two solid blocks are skipped. This is what makes rendering chunks more
@@ -343,15 +348,16 @@ Use these entry points depending on the task:
 
 ## Current Direction
 
-The development plan says the next major milestone is creating the first simple
-generated scenario.
+The development plan says the next major milestone is the first simple
+AI-generated scenario.
 
-That means future AI work should keep this shape:
+That work should build on the playable foundation:
 
-1. Add validation before new scenario tools can mutate world state.
-2. Let AI request high-level scenario intent through tools.
-3. Let deterministic engine code apply structures, NPCs, and quests.
-4. Keep the fake provider available for tests and local demos.
-5. Record malformed calls and failures in the debug log.
+1. Use existing textured blocks and deterministic engine code for structures.
+2. Validate `place_structure` requests before editing chunks.
+3. Store NPCs and quests as visible game state, not just debug-panel text.
+4. Keep resource gathering, crafting, and player edits working while AI content
+   arrives asynchronously.
+5. Keep the fake provider available for tests and local demos.
 
 Do not bypass the tool registry to let a model mutate world state directly.

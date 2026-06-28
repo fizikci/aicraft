@@ -1,6 +1,25 @@
 import * as THREE from "three";
 
 import { createDemoAiProvider, GameAiRuntime } from "../ai/gameAiRuntime";
+import {
+  createAudioSettings,
+  dispatchAudioEvent,
+  setAudioMuted,
+  setAudioVolume,
+  type AudioEvent,
+  type AudioSettings
+} from "../game/audio";
+import { craftRecipe } from "../game/crafting";
+import {
+  addInventoryItem,
+  consumeSelectedBlock,
+  createInventory,
+  itemCount,
+  minedBlockToInventoryItem,
+  PLACEABLE_BLOCKS,
+  selectBlock,
+  type PlaceableBlockId
+} from "../game/inventory";
 import { shouldHandleGameKeyboardInput } from "./inputFocus";
 import {
   applyMouseLook,
@@ -21,7 +40,12 @@ import {
   localBlockCoord,
   worldToChunkCoord
 } from "../world/coordinates";
-import { generateChunkMeshData } from "../world/chunkMesh";
+import {
+  generateChunkMeshData,
+  TEXTURE_ATLAS_COLUMNS,
+  TEXTURE_ATLAS_ROWS,
+  TEXTURE_TILES
+} from "../world/chunkMesh";
 import type { Chunk } from "../world/terrain";
 import { createTestWorld } from "../world/testWorld";
 import { WorldStore } from "../world/worldStore";
@@ -63,9 +87,46 @@ const aiGenerateRegion = requireElement(
   document.querySelector<HTMLButtonElement>("#ai-generate-region"),
   "#ai-generate-region"
 );
+const hotbar = requireElement(
+  document.querySelector<HTMLDivElement>("#hotbar"),
+  "#hotbar"
+);
+const craftPlanks = requireElement(
+  document.querySelector<HTMLButtonElement>("#craft-planks"),
+  "#craft-planks"
+);
+const craftTable = requireElement(
+  document.querySelector<HTMLButtonElement>("#craft-table"),
+  "#craft-table"
+);
+const audioMuted = requireElement(
+  document.querySelector<HTMLInputElement>("#audio-muted"),
+  "#audio-muted"
+);
+const audioVolume = requireElement(
+  document.querySelector<HTMLInputElement>("#audio-volume"),
+  "#audio-volume"
+);
+const debugVisible = requireElement(
+  document.querySelector<HTMLInputElement>("#debug-visible"),
+  "#debug-visible"
+);
+const pauseGame = requireElement(
+  document.querySelector<HTMLInputElement>("#pause-game"),
+  "#pause-game"
+);
+const aiPanel = requireElement(
+  document.querySelector<HTMLElement>("#ai-panel"),
+  "#ai-panel"
+);
 const renderer = new THREE.WebGLRenderer({ antialias: true, canvas: gameCanvas });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setClearColor(0x87b5d7);
+const blockTextureAtlas = createBlockTextureAtlas();
+const terrainMaterial = new THREE.MeshLambertMaterial({
+  map: blockTextureAtlas,
+  vertexColors: true
+});
 
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0x87b5d7, 30, 90);
@@ -92,6 +153,18 @@ let loadedChunks = new Map<string, Chunk>();
 const renderedChunks = new Map<string, RenderedChunk>();
 let targetedBlock: RenderTarget | undefined;
 let activeRegionId: string | undefined;
+let isPaused = false;
+let inventory = createInventory({
+  dirt: 8,
+  grass: 4,
+  stone: 0,
+  wood: 0,
+  leaves: 0,
+  planks: 0,
+  crafting_table: 0
+});
+let audioSettings = createAudioSettings();
+let audioEngine: BrowserAudioEngine | undefined;
 
 interface RenderedChunk {
   chunk: Chunk;
@@ -117,8 +190,11 @@ syncVisibleChunks();
 
 const pressedKeys = new Set<string>();
 let lastFrameTime = performance.now();
+renderInventoryPanel();
 
 gameCanvas.addEventListener("pointerdown", (event) => {
+  updateAmbientAudio();
+
   if (!isPointerLocked()) {
     void requestGamePointerLock();
     return;
@@ -168,6 +244,33 @@ aiGenerateRegion.addEventListener("click", () => {
     });
 });
 
+craftPlanks.addEventListener("click", () => {
+  craftSelectedRecipe("logs_to_planks");
+});
+
+craftTable.addEventListener("click", () => {
+  craftSelectedRecipe("planks_to_crafting_table");
+});
+
+audioMuted.addEventListener("change", () => {
+  audioSettings = setAudioMuted(audioSettings, audioMuted.checked);
+  updateAmbientAudio();
+});
+
+audioVolume.addEventListener("input", () => {
+  audioSettings = setAudioVolume(audioSettings, Number(audioVolume.value));
+  updateAmbientAudio();
+});
+
+debugVisible.addEventListener("change", () => {
+  aiPanel.hidden = !debugVisible.checked;
+});
+
+pauseGame.addEventListener("change", () => {
+  isPaused = pauseGame.checked;
+  pressedKeys.clear();
+});
+
 document.addEventListener("pointerlockchange", () => {
   gameCanvas.classList.toggle("is-pointer-locked", isPointerLocked());
 });
@@ -194,6 +297,14 @@ window.addEventListener("keydown", (event) => {
 
   if (event.code === "KeyR") {
     playerCamera = createDefaultPlayerCamera();
+    return;
+  }
+
+  const selectedBlock = blockFromHotbarKey(event.code);
+  if (selectedBlock !== undefined) {
+    event.preventDefault();
+    inventory = selectBlock(inventory, selectedBlock);
+    renderInventoryPanel();
     return;
   }
 
@@ -234,13 +345,11 @@ function renderChunk(meshChunk: Chunk): void {
     "color",
     new THREE.Float32BufferAttribute(meshData.colors, 3)
   );
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(meshData.uvs, 2));
   geometry.setIndex(meshData.indices);
   geometry.computeBoundingSphere();
 
-  const mesh = new THREE.Mesh(
-    geometry,
-    new THREE.MeshLambertMaterial({ vertexColors: true })
-  );
+  const mesh = new THREE.Mesh(geometry, terrainMaterial);
   const origin = chunkWorldOrigin(meshChunk.coord);
   mesh.position.copy(origin);
   mesh.castShadow = false;
@@ -270,11 +379,13 @@ function animate(): void {
   const deltaSeconds = Math.min((frameTime - lastFrameTime) / 1000, 0.1);
   lastFrameTime = frameTime;
 
-  playerCamera = movePlayerCamera(
-    playerCamera,
-    movementInputFromKeys(pressedKeys),
-    deltaSeconds
-  );
+  if (!isPaused) {
+    playerCamera = movePlayerCamera(
+      playerCamera,
+      movementInputFromKeys(pressedKeys),
+      deltaSeconds
+    );
+  }
   syncVisibleChunks();
   updateAiRegion();
 
@@ -354,9 +465,22 @@ function mineTargetedBlock(): void {
     return;
   }
 
+  const minedBlock = targetedBlock.chunk.getBlock(
+    targetedBlock.localTarget.position.x,
+    targetedBlock.localTarget.position.y,
+    targetedBlock.localTarget.position.z
+  );
   const result = mineBlock(targetedBlock.chunk, targetedBlock.localTarget.position);
 
   if (result.changed) {
+    const item = minedBlockToInventoryItem(minedBlock);
+
+    if (item !== undefined) {
+      inventory = addInventoryItem(inventory, item);
+      renderInventoryPanel();
+    }
+
+    playAudio("mine");
     saveAndRebuildChunk(targetedBlock.chunkKey, targetedBlock.chunk);
   }
 }
@@ -372,9 +496,22 @@ function placeBlockNextToTarget(): void {
     return;
   }
 
-  const result = placeBlock(placement.chunk, placement.position, "grass");
+  const consumeResult = consumeSelectedBlock(inventory);
+
+  if (!consumeResult.changed) {
+    return;
+  }
+
+  const result = placeBlock(
+    placement.chunk,
+    placement.position,
+    inventory.selectedBlock
+  );
 
   if (result.changed) {
+    inventory = consumeResult.inventory;
+    renderInventoryPanel();
+    playAudio("place");
     saveAndRebuildChunk(placement.chunkKey, placement.chunk);
   }
 }
@@ -505,7 +642,6 @@ function removeRenderedChunk(targetChunkKey: string): void {
   terrain.remove(rendered.boundary);
   rendered.mesh.geometry.dispose();
   rendered.boundary.geometry.dispose();
-  disposeMaterial(rendered.mesh.material);
   disposeMaterial(rendered.boundary.material);
   renderedChunks.delete(targetChunkKey);
 }
@@ -586,6 +722,196 @@ function renderAiPanel(): void {
       return item;
     })
   );
+}
+
+function renderInventoryPanel(): void {
+  hotbar.replaceChildren(
+    ...PLACEABLE_BLOCKS.map((block, index) => {
+      const button = document.createElement("button");
+      const label = document.createElement("strong");
+      const count = document.createElement("span");
+      button.type = "button";
+      button.className = `hotbar-slot${
+        inventory.selectedBlock === block ? " is-selected" : ""
+      }`;
+      button.addEventListener("click", () => {
+        inventory = selectBlock(inventory, block);
+        renderInventoryPanel();
+      });
+      label.textContent = `${index + 1}. ${blockLabel(block)}`;
+      count.textContent = String(itemCount(inventory, block));
+      button.append(label, count);
+      return button;
+    })
+  );
+}
+
+function blockFromHotbarKey(code: string): PlaceableBlockId | undefined {
+  if (!code.startsWith("Digit")) {
+    return undefined;
+  }
+
+  const index = Number(code.slice("Digit".length)) - 1;
+  return PLACEABLE_BLOCKS[index];
+}
+
+function blockLabel(block: PlaceableBlockId): string {
+  return block
+    .split("_")
+    .map((part) => part[0]?.toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+function craftSelectedRecipe(
+  recipeId: "logs_to_planks" | "planks_to_crafting_table"
+): void {
+  const result = craftRecipe(inventory, recipeId);
+
+  if (!result.crafted) {
+    return;
+  }
+
+  inventory = result.inventory;
+  renderInventoryPanel();
+  playAudio("craft");
+}
+
+function playAudio(event: AudioEvent): void {
+  const dispatch = dispatchAudioEvent(audioSettings, event);
+
+  if (dispatch === undefined) {
+    return;
+  }
+
+  audioEngine ??= new BrowserAudioEngine();
+  audioEngine.play(dispatch.event, dispatch.volume);
+}
+
+function updateAmbientAudio(): void {
+  audioEngine ??= new BrowserAudioEngine();
+  audioEngine.setAmbient(audioSettings);
+}
+
+class BrowserAudioEngine {
+  private readonly context: AudioContext;
+  private ambientOscillator: OscillatorNode | undefined;
+  private ambientGain: GainNode | undefined;
+
+  constructor() {
+    this.context = new AudioContext();
+  }
+
+  play(event: AudioEvent, volume: number): void {
+    void this.context.resume();
+    const oscillator = this.context.createOscillator();
+    const gain = this.context.createGain();
+    oscillator.type = event === "craft" ? "triangle" : "square";
+    oscillator.frequency.value = soundFrequency(event);
+    gain.gain.setValueAtTime(volume * 0.08, this.context.currentTime);
+    gain.gain.exponentialRampToValueAtTime(
+      0.0001,
+      this.context.currentTime + 0.12
+    );
+    oscillator.connect(gain).connect(this.context.destination);
+    oscillator.start();
+    oscillator.stop(this.context.currentTime + 0.13);
+  }
+
+  setAmbient(settings: AudioSettings): void {
+    void this.context.resume();
+
+    if (settings.muted || settings.volume <= 0) {
+      this.stopAmbient();
+      return;
+    }
+
+    if (this.ambientOscillator === undefined || this.ambientGain === undefined) {
+      this.ambientOscillator = this.context.createOscillator();
+      this.ambientGain = this.context.createGain();
+      this.ambientOscillator.type = "sine";
+      this.ambientOscillator.frequency.value = 110;
+      this.ambientOscillator.connect(this.ambientGain).connect(this.context.destination);
+      this.ambientOscillator.start();
+    }
+
+    this.ambientGain.gain.setTargetAtTime(
+      settings.volume * 0.025,
+      this.context.currentTime,
+      0.2
+    );
+  }
+
+  private stopAmbient(): void {
+    if (this.ambientGain === undefined) {
+      return;
+    }
+
+    this.ambientGain.gain.setTargetAtTime(0, this.context.currentTime, 0.1);
+  }
+}
+
+function soundFrequency(event: AudioEvent): number {
+  switch (event) {
+    case "ambient":
+      return 110;
+    case "mine":
+      return 150;
+    case "place":
+      return 230;
+    case "craft":
+      return 440;
+  }
+}
+
+function createBlockTextureAtlas(): THREE.CanvasTexture {
+  const tileSize = 32;
+  const canvas = document.createElement("canvas");
+  canvas.width = TEXTURE_ATLAS_COLUMNS * tileSize;
+  canvas.height = TEXTURE_ATLAS_ROWS * tileSize;
+  const context = canvas.getContext("2d");
+
+  if (context === null) {
+    throw new Error("Could not create texture atlas canvas context");
+  }
+
+  drawTile(context, "grass_top", tileSize, ["#3f8f31", "#58a83e", "#2d6f25"]);
+  drawTile(context, "grass_side", tileSize, ["#4f8a31", "#6b4a2e", "#8b623b"]);
+  drawTile(context, "dirt", tileSize, ["#6f452b", "#8a5a36", "#4c2f1f"]);
+  drawTile(context, "stone", tileSize, ["#777d83", "#9aa0a6", "#50565c"]);
+  drawTile(context, "wood_side", tileSize, ["#6c3f1e", "#8b5628", "#3e2412"]);
+  drawTile(context, "wood_top", tileSize, ["#8a5b2b", "#b27a3a", "#4f2d16"]);
+  drawTile(context, "leaves", tileSize, ["#2f6f2b", "#438b34", "#1f4d1f"]);
+  drawTile(context, "planks", tileSize, ["#9b6a32", "#c48a45", "#65401f"]);
+  drawTile(context, "crafting_table", tileSize, ["#7a4f2a", "#c09450", "#3b2414"]);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.magFilter = THREE.NearestFilter;
+  texture.minFilter = THREE.NearestFilter;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+function drawTile(
+  context: CanvasRenderingContext2D,
+  tileId: keyof typeof TEXTURE_TILES,
+  tileSize: number,
+  palette: readonly [string, string, string]
+): void {
+  const tile = TEXTURE_TILES[tileId];
+  const left = tile.x * tileSize;
+  const top = tile.y * tileSize;
+  context.fillStyle = palette[0];
+  context.fillRect(left, top, tileSize, tileSize);
+
+  for (let y = 0; y < tileSize; y += 4) {
+    for (let x = 0; x < tileSize; x += 4) {
+      context.fillStyle = (x + y) % 12 === 0 ? palette[1] : palette[2];
+      context.globalAlpha = 0.22;
+      context.fillRect(left + x, top + y, 3, 3);
+    }
+  }
+
+  context.globalAlpha = 1;
 }
 
 function disposeMaterial(material: THREE.Material | THREE.Material[]): void {

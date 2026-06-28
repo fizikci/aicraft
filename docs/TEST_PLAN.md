@@ -26,6 +26,12 @@ This test plan is ordered for test-driven development. Each item should become a
 - [x] A generated chunk always includes a solid ground layer.
 - [ ] A generated chunk does not place blocks outside chunk bounds.
 - [ ] Terrain generation finishes within a small performance budget.
+- [x] Terrain includes dirt below grass and stone below dirt.
+- [x] Terrain can generate visible hills or mountain-like height variation.
+- [x] Terrain can expose stone/rock in higher or steeper areas.
+- [x] Tree placement is deterministic for the same seed and chunk coordinate.
+- [x] Trees include wood trunk blocks and leaf blocks.
+- [x] Tree generation does not write outside valid chunk bounds.
 
 ## Phase 4: Chunk Storage And Persistence
 
@@ -42,6 +48,19 @@ This test plan is ordered for test-driven development. Each item should become a
 3. Placing a block succeeds only when the target cell is empty.
 4. Placing a block cannot overlap the player collision volume.
 5. Player movement collision prevents walking through solid blocks.
+6. [x] Mining resource blocks adds the expected item count to inventory.
+7. [x] Placing a block consumes the selected inventory item.
+8. [x] The player cannot place a block they do not have.
+9. [x] Hotbar selection changes the block used for placement.
+
+## Phase 5A: Crafting And Audio
+
+1. [x] Inventory recipes can convert logs to planks.
+2. [x] Inventory recipes can create a crafting table from the required resources.
+3. [x] Crafting fails without the required resources.
+4. [x] Crafting consumes inputs and adds outputs atomically.
+5. [x] Audio settings can mute ambient music and interaction sounds.
+6. [x] Mining, placing, and crafting dispatch the expected sound event.
 
 ## Phase 6: AI Tool Runtime
 
@@ -81,6 +100,9 @@ This test plan is ordered for test-driven development. Each item should become a
 3. Faces between two solid blocks are culled.
 4. Mesh generation is stable for identical chunk input.
 5. Renderer displays a nonblank WebGL frame in a smoke test.
+6. [x] Mesh generation emits UV coordinates for textured block faces.
+7. [x] Grass, dirt, stone, wood, leaves, and planks map to distinct texture regions
+   or materials.
 
 ## Phase 10: Debug And Observability
 

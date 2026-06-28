@@ -4,7 +4,12 @@ This plan tracks the path to the first playable version. `TEST_PLAN.md` remains 
 
 ## Version 0 Goal
 
-A desktop/browser WebGL voxel prototype where the player can move through a deterministic block world, mine and place blocks, trigger AI-authored region content through bounded tools, answer NPC questions, and see that generated lore/world state persists locally.
+A desktop/browser WebGL voxel prototype where the player can move through a
+deterministic block world that already feels like a small playable game: varied
+terrain, dirt/stone/grass/wood blocks with textures, trees, basic resource
+collection, a first crafting-table interaction, ambient music/audio, mining and
+placing, AI-authored region content through bounded tools, NPC questions, and
+local persistence for player edits and generated world state.
 
 ## Current State
 
@@ -24,6 +29,8 @@ A desktop/browser WebGL voxel prototype where the player can move through a dete
 - [x] Electron app baseline with config and preload contracts.
 - [x] AI Director visible in the game loop with debug UI.
 - [x] First real OpenAI provider implementation behind the AI provider contract.
+- [x] Playable world foundation with textured blocks, richer terrain, trees,
+  inventory, crafting, and audio controls.
 
 ## Milestone 1: Render Real Voxel Meshes
 
@@ -145,7 +152,44 @@ bundle-size warning but completed successfully. The OpenAI provider is available
 behind the existing `AiProvider` contract; the deterministic fake provider
 remains the default runtime provider for local demos and tests.
 
-## Milestone 8: Simple Generated Scenario
+## Milestone 8: Playable World Foundation
+
+Goal: make the sandbox feel like a small game before adding AI-authored
+mini-adventures. The player should be able to explore terrain with visible
+materials, find trees, gather wood/stone/dirt, and have at least one simple
+crafting-table interaction.
+
+- [x] Add textured materials for grass, dirt, stone/rock, wood logs, leaves, and
+  planks.
+- [x] Update chunk mesh generation/rendering to use texture coordinates or a
+  block material atlas instead of vertex colors only.
+- [x] Expand terrain generation beyond flat rolling height noise: visible hills,
+  occasional mountain/rock outcrops, dirt under grass, and stone exposed in
+  higher or steeper areas.
+- [x] Add deterministic tree generation with wood trunks and leaf blocks.
+- [x] Add tests proving tree generation is deterministic and does not overwrite
+  invalid chunk positions.
+- [x] Add a basic hotbar/inventory model for mined block counts.
+- [x] Let mining grass/dirt/stone/wood add resources to the inventory.
+- [x] Let the player select placeable blocks from inventory instead of always
+  placing grass.
+- [x] Add a crafting table block and a minimal crafting interaction.
+- [x] Add one recipe using gathered wood, such as logs to planks or planks to a
+  crafting table.
+- [x] Add simple ambient music or looping background audio with a mute setting.
+- [x] Add basic interaction sounds for mining, placing, and crafting.
+- [x] Add an in-game pause/settings panel for audio volume and debug visibility.
+- [x] Add a manual visual/playtest checklist for exploring, mining wood/stone,
+  crafting, placing, and hearing audio.
+
+Manual verification note: on 2026-06-28, `npm run typecheck`, `npm test`, and
+`npm run build` passed after adding procedural block textures, UV mesh data,
+richer deterministic terrain, trees, inventory/hotbar rules, basic crafting,
+audio controls, pause/debug settings, and the manual playtest checklist. The
+production build emitted Vite's Three.js bundle-size warning but completed
+successfully.
+
+## Milestone 9: Simple Generated Scenario
 
 Goal: produce the first AI-authored mini-adventure.
 
@@ -156,13 +200,18 @@ Goal: produce the first AI-authored mini-adventure.
 - [ ] Generate a landmark with lore, NPC question, and follow-up region tag.
 - [ ] Persist generated scenario state.
 
-## Milestone 9: First Playable Version
+## Milestone 10: First Playable Version
 
 Goal: a tiny but complete loop.
 
 - [ ] Start the app.
 - [ ] Move through several chunks.
-- [ ] Mine and place blocks.
+- [ ] Explore hills, exposed stone, dirt, grass, and trees.
+- [ ] Mine and place textured blocks.
+- [ ] Gather wood and stone resources.
+- [ ] Craft at least one item or block with a crafting table interaction.
+- [ ] Hear ambient music and interaction sounds, with a working mute/volume
+  control.
 - [ ] Encounter an AI-named region.
 - [ ] Read generated lore.
 - [ ] Answer an NPC question.
@@ -171,7 +220,7 @@ Goal: a tiny but complete loop.
 
 ## Immediate Next Step
 
-Start Milestone 8:
+Start Milestone 9:
 
 - [ ] Implement `place_structure` validation.
 - [ ] Implement one deterministic structure type.
