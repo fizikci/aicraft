@@ -23,6 +23,7 @@ A desktop/browser WebGL voxel prototype where the player can move through a dete
 - [x] Multi-chunk streaming around the player.
 - [x] Electron app baseline with config and preload contracts.
 - [x] AI Director visible in the game loop with debug UI.
+- [x] First real OpenAI provider implementation behind the AI provider contract.
 
 ## Milestone 1: Render Real Voxel Meshes
 
@@ -129,12 +130,20 @@ bundle-size warning but completed successfully.
 
 Goal: replace fake providers with one real provider while keeping deterministic tests.
 
-- [ ] Define provider interface for tool-capable LLM calls.
-- [ ] Add app config for provider/API key/model.
-- [ ] Add one real provider implementation.
-- [ ] Keep fake provider as the default for tests/dev demos.
-- [ ] Add validation/logging for malformed model tool calls.
-- [ ] Add a manual "generate this region" debug button.
+- [x] Define provider interface for tool-capable LLM calls.
+- [x] Add app config for provider/API key/model.
+- [x] Add one real provider implementation.
+- [x] Keep fake provider as the default for tests/dev demos.
+- [x] Add validation/logging for malformed model tool calls.
+- [x] Add a manual "generate this region" debug button.
+
+Manual verification note: on 2026-06-28, `npm run typecheck`, `npm test`, and
+`npm run build` passed after adding the OpenAI Responses API provider module,
+malformed tool-call logging, provider/API-key/model config fields, and the
+manual region generation button. The production build emitted Vite's Three.js
+bundle-size warning but completed successfully. The OpenAI provider is available
+behind the existing `AiProvider` contract; the deterministic fake provider
+remains the default runtime provider for local demos and tests.
 
 ## Milestone 8: Simple Generated Scenario
 
@@ -162,8 +171,7 @@ Goal: a tiny but complete loop.
 
 ## Immediate Next Step
 
-Start Milestone 7:
+Start Milestone 8:
 
-- [ ] Define provider interface for tool-capable LLM calls.
-- [ ] Add app config for provider/API key/model.
-- [ ] Add one real provider implementation.
+- [ ] Implement `place_structure` validation.
+- [ ] Implement one deterministic structure type.

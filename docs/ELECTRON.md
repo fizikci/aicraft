@@ -38,3 +38,7 @@ stores:
 
 The default LLM provider is the deterministic fake provider so the app remains
 playable without an API key.
+
+When configuring the OpenAI provider, store the API key in the environment and
+set `llmProvider.apiKeyEnvName` to that variable name. Do not store raw API keys
+in `config.json`.

@@ -65,6 +65,48 @@ describe("AI Director", () => {
     );
   });
 
+  it("logs malformed provider tool calls before applying valid calls", async () => {
+    const world = createTestWorld();
+    const director = new AiDirector({
+      provider: {
+        generate: async () => ({
+          malformedToolCalls: [
+            {
+              name: "write_lore",
+              reason: "Function call arguments are not valid JSON"
+            }
+          ],
+          toolCalls: [
+            {
+              name: "tag_region",
+              arguments: {
+                regionId: "spawn",
+                name: "The First Hill",
+                theme: "quiet mystery"
+              }
+            }
+          ]
+        })
+      },
+      world
+    });
+
+    const result = await director.enrichRegion({ regionId: "spawn" });
+
+    expect(result.ok).toBe(true);
+    expect(world.aiLog).toEqual([
+      {
+        toolName: "write_lore",
+        ok: false,
+        errorCode: "MALFORMED_TOOL_CALL"
+      },
+      {
+        toolName: "tag_region",
+        ok: true
+      }
+    ]);
+  });
+
   it("passes an NPC player's answer into the next AI Director request", async () => {
     const world = createTestWorld();
     world.askPlayer({

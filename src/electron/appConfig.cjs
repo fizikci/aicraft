@@ -7,7 +7,8 @@ const DEFAULT_APP_CONFIG = Object.freeze({
   version: 1,
   llmProvider: {
     kind: "fake",
-    model: "fake-director-v1"
+    model: "fake-director-v1",
+    apiKeyEnvName: "OPENAI_API_KEY"
   },
   window: {
     width: 1280,

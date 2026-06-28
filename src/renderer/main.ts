@@ -59,6 +59,10 @@ const aiDebugList = requireElement(
   document.querySelector<HTMLOListElement>("#ai-debug-list"),
   "#ai-debug-list"
 );
+const aiGenerateRegion = requireElement(
+  document.querySelector<HTMLButtonElement>("#ai-generate-region"),
+  "#ai-generate-region"
+);
 const renderer = new THREE.WebGLRenderer({ antialias: true, canvas: gameCanvas });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setClearColor(0x87b5d7);
@@ -148,6 +152,20 @@ aiQuestionForm.addEventListener("submit", (event) => {
       .enterRegion(activeRegionId, { refresh: true })
       .then(renderAiPanel);
   }
+});
+
+aiGenerateRegion.addEventListener("click", () => {
+  const regionId =
+    activeRegionId ?? regionIdFromChunk(chunkCoordFromWorldPosition(playerCamera.position));
+  activeRegionId = regionId;
+  aiGenerateRegion.disabled = true;
+  renderAiPanel();
+  void aiRuntime
+    .enterRegion(regionId, { refresh: true })
+    .then(renderAiPanel)
+    .finally(() => {
+      aiGenerateRegion.disabled = false;
+    });
 });
 
 document.addEventListener("pointerlockchange", () => {

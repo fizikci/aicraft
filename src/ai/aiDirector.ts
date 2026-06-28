@@ -6,6 +6,12 @@ import type { TestWorld } from "../world/testWorld";
 
 export interface AiProviderResponse {
   toolCalls: ToolCall[];
+  malformedToolCalls?: MalformedToolCall[];
+}
+
+export interface MalformedToolCall {
+  name?: string;
+  reason: string;
 }
 
 export interface AiDirectorContext {
@@ -129,6 +135,14 @@ export class AiDirector {
     };
 
     const response = await this.provider.generate(context);
+
+    for (const malformedToolCall of response.malformedToolCalls ?? []) {
+      this.world.aiLog.push({
+        toolName: malformedToolCall.name ?? "unknown_tool_call",
+        ok: false,
+        errorCode: "MALFORMED_TOOL_CALL"
+      });
+    }
 
     for (const toolCall of response.toolCalls) {
       const result = await this.registry.call(toolCall);

@@ -23,6 +23,7 @@ interface AppConfig {
   llmProvider: {
     kind: string;
     model: string;
+    apiKeyEnvName: string;
   };
   window: {
     width: number;
@@ -50,7 +51,8 @@ describe("app config", () => {
       version: 1,
       llmProvider: {
         kind: "fake",
-        model: "fake-director-v1"
+        model: "fake-director-v1",
+        apiKeyEnvName: "OPENAI_API_KEY"
       },
       window: {
         width: 1280,
@@ -67,14 +69,16 @@ describe("app config", () => {
     const config = defaultAppConfig();
     config.llmProvider = {
       kind: "openai",
-      model: "gpt-5-mini"
+      model: "gpt-5-mini",
+      apiKeyEnvName: "AICRAFT_OPENAI_API_KEY"
     };
 
     saveAppConfig(directory, config);
 
     expect(loadAppConfig(directory).llmProvider).toEqual({
       kind: "openai",
-      model: "gpt-5-mini"
+      model: "gpt-5-mini",
+      apiKeyEnvName: "AICRAFT_OPENAI_API_KEY"
     });
     expect(readFileSync(join(directory, "config.json"), "utf8")).toContain(
       '"kind": "openai"'
