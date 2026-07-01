@@ -87,57 +87,157 @@ body,
 
 #inventory-panel {
   position: fixed;
-  left: 16px;
-  bottom: 16px;
+  left: 50%;
+  bottom: 18px;
   display: grid;
-  gap: 8px;
-  width: min(520px, calc(100vw - 32px));
-  padding: 10px;
-  border: 1px solid rgb(255 255 255 / 14%);
-  border-radius: 6px;
-  background: rgb(16 24 32 / 82%);
+  gap: 6px;
+  width: min(560px, calc(100vw - 20px));
+  transform: translateX(-50%);
   color: #eef5ee;
   font-size: 12px;
-  backdrop-filter: blur(8px);
+  pointer-events: none;
 }
 
 #hotbar {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 6px;
+  gap: 4px;
+  justify-content: center;
 }
 
-.hotbar-slot {
+.hotbar-slot,
+.inventory-item,
+.crafting-slot,
+.crafting-output {
+  position: relative;
   display: grid;
-  min-height: 48px;
-  gap: 2px;
-  align-content: center;
-  padding: 5px;
-  border: 1px solid rgb(255 255 255 / 18%);
-  border-radius: 4px;
-  background: rgb(255 255 255 / 8%);
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border: 2px solid #2a2f35;
+  border-radius: 2px;
+  background:
+    linear-gradient(135deg, rgb(255 255 255 / 18%), rgb(0 0 0 / 20%)),
+    #6f747b;
+  box-shadow:
+    inset 2px 2px 0 rgb(255 255 255 / 18%),
+    inset -2px -2px 0 rgb(0 0 0 / 32%),
+    0 2px 5px rgb(0 0 0 / 35%);
   color: #eef5ee;
   font: inherit;
+  pointer-events: auto;
 }
 
 .hotbar-slot.is-selected {
   border-color: #f6f0a8;
-  background: rgb(246 240 168 / 14%);
+  box-shadow:
+    inset 2px 2px 0 rgb(255 255 255 / 28%),
+    inset -2px -2px 0 rgb(0 0 0 / 32%),
+    0 0 0 2px rgb(246 240 168 / 68%),
+    0 2px 5px rgb(0 0 0 / 35%);
 }
 
-.hotbar-slot strong,
-.hotbar-slot span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-#crafting-controls {
+#inventory-items {
   display: flex;
-  gap: 6px;
+  min-height: 34px;
+  gap: 4px;
+  justify-content: center;
+  pointer-events: none;
 }
 
-#crafting-controls button,
+.inventory-item {
+  width: 34px;
+  height: 34px;
+  opacity: 0.95;
+}
+
+.item-icon {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 2px;
+  color: rgb(255 255 255 / 88%);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 70%);
+}
+
+.inventory-item .item-icon {
+  width: 22px;
+  height: 22px;
+  font-size: 11px;
+}
+
+.item-count {
+  position: absolute;
+  right: 4px;
+  bottom: 2px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  text-shadow: 0 1px 2px #000;
+}
+
+.item-empty {
+  border: 1px dashed rgb(255 255 255 / 20%);
+  background: rgb(0 0 0 / 12%);
+}
+
+.item-grass {
+  background: linear-gradient(#4fa23a 0 45%, #745033 45%);
+}
+
+.item-dirt {
+  background: #765036;
+}
+
+.item-stone {
+  background: #80878f;
+}
+
+.item-wood {
+  background: repeating-linear-gradient(90deg, #6e421f, #6e421f 5px, #9a632f 5px, #9a632f 10px);
+}
+
+.item-leaves {
+  background: #367b31;
+}
+
+.item-planks {
+  background: repeating-linear-gradient(0deg, #a97235, #a97235 7px, #cf9652 7px, #cf9652 9px);
+}
+
+.item-crafting-table {
+  background: linear-gradient(135deg, #c09450, #6a3f22);
+}
+
+.item-stick,
+.item-axe,
+.item-pickaxe,
+.item-sword {
+  background: #39434d;
+}
+
+#settings-panel {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  display: flex;
+  max-width: min(330px, calc(100vw - 32px));
+  gap: 10px;
+  align-items: center;
+  padding: 9px 10px;
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: 6px;
+  background: rgb(16 24 32 / 78%);
+  color: #eef5ee;
+  font-size: 12px;
+  backdrop-filter: blur(8px);
+}
+
 #ai-generate-region {
   padding: 7px 10px;
   border: 1px solid rgb(255 255 255 / 18%);
@@ -155,11 +255,83 @@ body,
   gap: 8px;
   align-items: center;
   color: #b9c7ba;
+  white-space: nowrap;
 }
 
 #audio-volume {
   min-width: 0;
   flex: 1;
+}
+
+#crafting-dialog {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 24%);
+}
+
+#crafting-dialog[hidden] {
+  display: none;
+}
+
+#crafting-window {
+  display: grid;
+  gap: 12px;
+  width: min(330px, calc(100vw - 32px));
+  padding: 14px;
+  border: 2px solid #1e2328;
+  border-radius: 4px;
+  background: #8b929a;
+  box-shadow:
+    inset 2px 2px 0 rgb(255 255 255 / 25%),
+    inset -2px -2px 0 rgb(0 0 0 / 30%),
+    0 16px 42px rgb(0 0 0 / 45%);
+  color: #111820;
+}
+
+#crafting-window header,
+#crafting-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+#crafting-close {
+  width: 28px;
+  height: 28px;
+  border: 2px solid #262b31;
+  border-radius: 2px;
+  background: #d8dde2;
+  color: #15191e;
+  font-weight: 900;
+}
+
+#crafting-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--crafting-grid-size), 48px);
+  gap: 4px;
+}
+
+.crafting-output {
+  width: 58px;
+  height: 58px;
+}
+
+.crafting-output.is-ready {
+  border-color: #f6f0a8;
+}
+
+.crafting-output:disabled {
+  color: rgb(17 24 32 / 68%);
+}
+
+#crafting-hint {
+  min-height: 28px;
+  color: #28313a;
+  font-size: 12px;
+  line-height: 1.35;
 }
 
 #ai-panel {

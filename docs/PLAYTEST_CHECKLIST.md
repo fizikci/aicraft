@@ -27,3 +27,22 @@ Use this checklist for manual milestone smoke tests after automated tests pass.
 - [ ] Confirm pause stops camera movement.
 - [ ] Move away from edited chunks and return to confirm edits still reload from
   the in-memory `WorldStore`.
+
+## Gameplay Interaction Upgrade
+
+- [ ] Press `E` and confirm the 2x2 inventory crafting dialog opens and closes.
+- [ ] Confirm movement and mouse-look are gated while the crafting dialog is
+  open.
+- [ ] Craft logs into planks, planks into sticks, and planks into a crafting
+  table from the 2x2 dialog.
+- [ ] Place a crafting table, right-click it, and confirm the 3x3 crafting UI
+  opens instead of placing another block.
+- [ ] Craft an axe, pickaxe, and sword from stone and sticks in the 3x3 UI.
+- [ ] Mine wood or leaves with an axe in inventory and confirm the gathered
+  count increases by two.
+- [ ] Mine stone with a pickaxe in inventory and confirm the gathered count
+  increases by two.
+- [ ] Confirm the hotbar appears as compact in-game boxes and remains readable
+  at narrow and wide window sizes.
+- [ ] Watch the sky and lighting long enough to confirm the sun moves through a
+  visible 5 minute day and 5 minute night cycle.

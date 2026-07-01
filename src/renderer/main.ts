@@ -9,17 +9,28 @@ import {
   type AudioEvent,
   type AudioSettings
 } from "../game/audio";
-import { craftRecipe } from "../game/crafting";
+import { rightClickInteractionForBlock } from "../game/blockInteraction";
+import {
+  craftGrid,
+  findMatchingRecipe,
+  type CraftingGridSize,
+  type CraftingSlot
+} from "../game/crafting";
+import { dayNightStateAt } from "../game/dayNight";
 import {
   addInventoryItem,
   consumeSelectedBlock,
+  CRAFTING_ITEMS,
   createInventory,
   itemCount,
   minedBlockToInventoryItem,
   PLACEABLE_BLOCKS,
   selectBlock,
+  TOOL_ITEMS,
+  type InventoryItemId,
   type PlaceableBlockId
 } from "../game/inventory";
+import { miningDropCount, toolDefinitionForItem } from "../game/tools";
 import { shouldHandleGameKeyboardInput } from "./inputFocus";
 import { applyMouseLook, type MovementInput } from "./playerCamera";
 import {
@@ -99,13 +110,9 @@ const hotbar = requireElement(
   document.querySelector<HTMLDivElement>("#hotbar"),
   "#hotbar"
 );
-const craftPlanks = requireElement(
-  document.querySelector<HTMLButtonElement>("#craft-planks"),
-  "#craft-planks"
-);
-const craftTable = requireElement(
-  document.querySelector<HTMLButtonElement>("#craft-table"),
-  "#craft-table"
+const inventoryItems = requireElement(
+  document.querySelector<HTMLDivElement>("#inventory-items"),
+  "#inventory-items"
 );
 const audioMuted = requireElement(
   document.querySelector<HTMLInputElement>("#audio-muted"),
@@ -127,6 +134,30 @@ const aiPanel = requireElement(
   document.querySelector<HTMLElement>("#ai-panel"),
   "#ai-panel"
 );
+const craftingDialog = requireElement(
+  document.querySelector<HTMLElement>("#crafting-dialog"),
+  "#crafting-dialog"
+);
+const craftingTitle = requireElement(
+  document.querySelector<HTMLElement>("#crafting-title"),
+  "#crafting-title"
+);
+const craftingClose = requireElement(
+  document.querySelector<HTMLButtonElement>("#crafting-close"),
+  "#crafting-close"
+);
+const craftingGrid = requireElement(
+  document.querySelector<HTMLDivElement>("#crafting-grid"),
+  "#crafting-grid"
+);
+const craftingOutput = requireElement(
+  document.querySelector<HTMLButtonElement>("#crafting-output"),
+  "#crafting-output"
+);
+const craftingHint = requireElement(
+  document.querySelector<HTMLDivElement>("#crafting-hint"),
+  "#crafting-hint"
+);
 const renderer = new THREE.WebGLRenderer({ antialias: true, canvas: gameCanvas });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setClearColor(0x87b5d7);
@@ -145,7 +176,8 @@ let playerCamera = createDefaultPlayerPhysics();
 const sun = new THREE.DirectionalLight(0xfff4d0, 2.5);
 sun.position.set(16, 32, 20);
 scene.add(sun);
-scene.add(new THREE.AmbientLight(0xb8d4ff, 1.5));
+const ambientLight = new THREE.AmbientLight(0xb8d4ff, 1.5);
+scene.add(ambientLight);
 
 const terrain = new THREE.Group();
 scene.add(terrain);
@@ -173,6 +205,9 @@ let inventory = createInventory({
 });
 let audioSettings = createAudioSettings();
 let audioEngine: BrowserAudioEngine | undefined;
+let elapsedWorldSeconds = 150;
+let craftingMode: CraftingGridSize | undefined;
+let craftingSlots: CraftingSlot[] = [];
 
 interface RenderedChunk {
   chunk: Chunk;
@@ -202,6 +237,7 @@ const pressedKeys = new Set<MovementAction>();
 const handledKeyboardEvents = new WeakSet<KeyboardEvent>();
 let lastFrameTime = performance.now();
 renderInventoryPanel();
+renderCraftingDialog();
 
 gameCanvas.addEventListener("pointerdown", (event) => {
   gameCanvas.focus();
@@ -217,7 +253,7 @@ gameCanvas.addEventListener("pointerdown", (event) => {
     mineTargetedBlock();
   } else if (event.button === 2) {
     event.preventDefault();
-    placeBlockNextToTarget();
+    interactWithTarget();
   }
 });
 
@@ -256,12 +292,12 @@ aiGenerateRegion.addEventListener("click", () => {
     });
 });
 
-craftPlanks.addEventListener("click", () => {
-  craftSelectedRecipe("logs_to_planks");
+craftingClose.addEventListener("click", () => {
+  closeCraftingDialog();
 });
 
-craftTable.addEventListener("click", () => {
-  craftSelectedRecipe("planks_to_crafting_table");
+craftingOutput.addEventListener("click", () => {
+  craftCurrentGrid();
 });
 
 audioMuted.addEventListener("change", () => {
@@ -321,6 +357,22 @@ function handleKeyDown(event: KeyboardEvent): void {
     return;
   }
 
+  if (!event.repeat && event.code === "KeyE") {
+    event.preventDefault();
+    toggleCraftingDialog(2);
+    return;
+  }
+
+  if (!event.repeat && event.code === "Escape" && craftingMode !== undefined) {
+    event.preventDefault();
+    closeCraftingDialog();
+    return;
+  }
+
+  if (craftingMode !== undefined) {
+    return;
+  }
+
   const movementAction = movementActionFromKeyboardEvent(event);
 
   if (movementAction !== undefined) {
@@ -356,7 +408,7 @@ function handleKeyUp(event: KeyboardEvent): void {
   handledKeyboardEvents.add(event);
   renderKeyboardDebug(event);
 
-  if (!shouldHandleKeyboardEvent(event)) {
+  if (!shouldHandleKeyboardEvent(event) || craftingMode !== undefined) {
     pressedKeys.clear();
     return;
   }
@@ -426,9 +478,14 @@ function animate(): void {
   const deltaSeconds = Math.min((frameTime - lastFrameTime) / 1000, 0.1);
   lastFrameTime = frameTime;
 
+  if (!isPaused) {
+    elapsedWorldSeconds += deltaSeconds;
+  }
+
+  updateDayNight();
   syncVisibleChunks();
 
-  if (!isPaused) {
+  if (!isPaused && craftingMode === undefined) {
     playerCamera = movePlayerWithPhysics(
       playerCamera,
       groundedMovementInputFromKeys(pressedKeys),
@@ -562,7 +619,11 @@ function mineTargetedBlock(): void {
     const item = minedBlockToInventoryItem(minedBlock);
 
     if (item !== undefined) {
-      inventory = addInventoryItem(inventory, item);
+      inventory = addInventoryItem(
+        inventory,
+        item,
+        miningDropCount(inventory, minedBlock)
+      );
       renderInventoryPanel();
     }
 
@@ -600,6 +661,25 @@ function placeBlockNextToTarget(): void {
     playAudio("place");
     saveAndRebuildChunk(placement.chunkKey, placement.chunk);
   }
+}
+
+function interactWithTarget(): void {
+  if (targetedBlock === undefined) {
+    return;
+  }
+
+  const block = targetedBlock.chunk.getBlock(
+    targetedBlock.localTarget.position.x,
+    targetedBlock.localTarget.position.y,
+    targetedBlock.localTarget.position.z
+  );
+
+  if (rightClickInteractionForBlock(block) === "open_crafting_table") {
+    openCraftingDialog(3);
+    return;
+  }
+
+  placeBlockNextToTarget();
 }
 
 function saveAndRebuildChunk(targetChunkKey: string, editedChunk: Chunk): void {
@@ -840,9 +920,8 @@ function renderInventoryPanel(): void {
   hotbar.replaceChildren(
     ...PLACEABLE_BLOCKS.map((block, index) => {
       const button = document.createElement("button");
-      const label = document.createElement("strong");
-      const count = document.createElement("span");
       button.type = "button";
+      button.title = `${index + 1}: ${itemLabel(block)}`;
       button.className = `hotbar-slot${
         inventory.selectedBlock === block ? " is-selected" : ""
       }`;
@@ -850,10 +929,26 @@ function renderInventoryPanel(): void {
         inventory = selectBlock(inventory, block);
         renderInventoryPanel();
       });
-      label.textContent = `${index + 1}. ${blockLabel(block)}`;
-      count.textContent = String(itemCount(inventory, block));
-      button.append(label, count);
+      button.append(createItemIcon(block), createCountBadge(itemCount(inventory, block)));
       return button;
+    })
+  );
+
+  const visibleItems = [...CRAFTING_ITEMS, ...TOOL_ITEMS].filter((item) => {
+    return itemCount(inventory, item) > 0 || item === "stick";
+  });
+
+  inventoryItems.replaceChildren(
+    ...visibleItems.map((item) => {
+      const box = document.createElement("div");
+      const toolDefinition = toolDefinitionForItem(item);
+      box.className = "inventory-item";
+      box.title =
+        toolDefinition !== undefined
+          ? `${itemLabel(item)}: ${toolDefinition.effect}`
+          : itemLabel(item);
+      box.append(createItemIcon(item), createCountBadge(itemCount(inventory, item)));
+      return box;
     })
   );
 }
@@ -886,25 +981,207 @@ function blockFromHotbarKey(code: string): PlaceableBlockId | undefined {
   return PLACEABLE_BLOCKS[index];
 }
 
-function blockLabel(block: PlaceableBlockId): string {
-  return block
+function itemLabel(item: InventoryItemId): string {
+  return item
     .split("_")
     .map((part) => part[0]?.toUpperCase() + part.slice(1))
     .join(" ");
 }
 
-function craftSelectedRecipe(
-  recipeId: "logs_to_planks" | "planks_to_crafting_table"
-): void {
-  const result = craftRecipe(inventory, recipeId);
+function toggleCraftingDialog(size: CraftingGridSize): void {
+  if (craftingMode === size) {
+    closeCraftingDialog();
+    return;
+  }
+
+  openCraftingDialog(size);
+}
+
+function openCraftingDialog(size: CraftingGridSize): void {
+  craftingMode = size;
+  craftingSlots = Array.from({ length: size * size }, () => undefined);
+  pressedKeys.clear();
+
+  if (isPointerLocked()) {
+    document.exitPointerLock();
+  }
+
+  renderCraftingDialog();
+}
+
+function closeCraftingDialog(): void {
+  craftingMode = undefined;
+  craftingSlots = [];
+  pressedKeys.clear();
+  renderCraftingDialog();
+  gameCanvas.focus();
+}
+
+function renderCraftingDialog(): void {
+  craftingDialog.hidden = craftingMode === undefined;
+
+  if (craftingMode === undefined) {
+    craftingGrid.replaceChildren();
+    craftingOutput.replaceChildren();
+    craftingHint.textContent = "";
+    return;
+  }
+
+  const size = craftingMode;
+  const recipe = findMatchingRecipe(size, craftingSlots);
+  craftingTitle.textContent = size === 2 ? "Inventory Crafting" : "Crafting Table";
+  craftingGrid.style.setProperty("--crafting-grid-size", String(size));
+  craftingGrid.replaceChildren(
+    ...craftingSlots.map((slot, index) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "crafting-slot";
+      button.title =
+        slot === undefined ? "Empty crafting slot" : `Slot: ${itemLabel(slot)}`;
+      button.addEventListener("click", () => {
+        cycleCraftingSlot(index);
+      });
+
+      if (slot === undefined) {
+        const empty = document.createElement("span");
+        empty.className = "item-icon item-empty";
+        button.append(empty);
+      } else {
+        button.append(createItemIcon(slot));
+      }
+
+      return button;
+    })
+  );
+
+  craftingOutput.className = `crafting-output${
+    recipe !== undefined && canCraftCurrentRecipe() ? " is-ready" : ""
+  }`;
+  craftingOutput.disabled = recipe === undefined || !canCraftCurrentRecipe();
+  craftingOutput.replaceChildren(
+    recipe === undefined
+      ? createTextNode("No match")
+      : createOutputContent(recipe.output.item, recipe.output.count)
+  );
+  craftingHint.textContent =
+    size === 2
+      ? "Click slots to choose wood, planks, stone, or sticks. Press E to close."
+      : "Use stone and sticks for axe, pickaxe, or sword recipes.";
+}
+
+function cycleCraftingSlot(index: number): void {
+  const current = craftingSlots[index];
+  const options: CraftingSlot[] = [
+    undefined,
+    ...CRAFTING_ITEMS.filter((item) => itemCount(inventory, item) > 0)
+  ];
+  const currentIndex = options.indexOf(current);
+  craftingSlots[index] = options[(currentIndex + 1) % options.length];
+  renderCraftingDialog();
+}
+
+function craftCurrentGrid(): void {
+  if (craftingMode === undefined) {
+    return;
+  }
+
+  const result = craftGrid(inventory, craftingMode, craftingSlots);
 
   if (!result.crafted) {
     return;
   }
 
   inventory = result.inventory;
+  craftingSlots = Array.from(
+    { length: craftingMode * craftingMode },
+    () => undefined
+  );
   renderInventoryPanel();
+  renderCraftingDialog();
   playAudio("craft");
+}
+
+function canCraftCurrentRecipe(): boolean {
+  if (craftingMode === undefined) {
+    return false;
+  }
+
+  return craftGrid(inventory, craftingMode, craftingSlots).crafted;
+}
+
+function createItemIcon(item: InventoryItemId): HTMLElement {
+  const icon = document.createElement("span");
+  icon.className = `item-icon item-${item.replaceAll("_", "-")}`;
+  icon.textContent = itemSymbol(item);
+  return icon;
+}
+
+function createCountBadge(count: number): HTMLElement {
+  const badge = document.createElement("span");
+  badge.className = "item-count";
+  badge.textContent = count > 0 ? String(count) : "";
+  return badge;
+}
+
+function createOutputContent(item: InventoryItemId, count: number): DocumentFragment {
+  const fragment = document.createDocumentFragment();
+  fragment.append(createItemIcon(item), createCountBadge(count));
+  return fragment;
+}
+
+function createTextNode(text: string): Text {
+  return document.createTextNode(text);
+}
+
+function itemSymbol(item: InventoryItemId): string {
+  switch (item) {
+    case "grass":
+      return "G";
+    case "dirt":
+      return "D";
+    case "stone":
+      return "S";
+    case "wood":
+      return "W";
+    case "leaves":
+      return "L";
+    case "planks":
+      return "P";
+    case "crafting_table":
+      return "T";
+    case "stick":
+      return "/";
+    case "axe":
+      return "A";
+    case "pickaxe":
+      return "X";
+    case "sword":
+      return "!";
+  }
+}
+
+function updateDayNight(): void {
+  const state = dayNightStateAt(elapsedWorldSeconds);
+  const sky = new THREE.Color(0x111827).lerp(
+    new THREE.Color(0x87b5d7),
+    state.daylight
+  );
+  const fog = new THREE.Color(0x162033).lerp(
+    new THREE.Color(0x87b5d7),
+    state.daylight
+  );
+
+  renderer.setClearColor(sky);
+  scene.fog = new THREE.Fog(fog, 30, 90);
+  ambientLight.intensity = 0.38 + state.daylight * 1.12;
+  ambientLight.color.set(new THREE.Color(0x65708f).lerp(new THREE.Color(0xb8d4ff), state.daylight));
+  sun.intensity = 0.15 + state.daylight * 2.35;
+  sun.color.set(new THREE.Color(0x8fb4ff).lerp(new THREE.Color(0xfff4d0), state.daylight));
+  sun.position.set(
+    state.sunPosition.x,
+    state.sunPosition.y,
+    state.sunPosition.z
+  );
 }
 
 function playAudio(event: AudioEvent): void {

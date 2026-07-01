@@ -33,6 +33,9 @@ local persistence for player edits and generated world state.
   inventory, crafting, and audio controls.
 - [x] Grounded movement with Space jump, gravity, cliff falling, and smoother
   walkable terrain.
+- [x] Gameplay interaction upgrade with 2x2/3x3 crafting, first tools,
+  crafting-table interaction, day/night cycle, and compact in-game inventory
+  boxes.
 
 ## Milestone 1: Render Real Voxel Meshes
 
@@ -217,7 +220,45 @@ physics, Space jumping, gravity, cliff falling, and smoother terrain generation.
 The production build emitted Vite's Three.js bundle-size warning but completed
 successfully.
 
-## Milestone 10: Simple Generated Scenario
+## Milestone 10: Gameplay Interaction Upgrade
+
+Goal: make the existing survival loop feel more like a familiar voxel game
+before adding generated scenarios. The player should be able to open compact
+in-game inventory and crafting UIs, craft basic tools through 2x2 and 3x3
+recipes, use a crafting table through world interaction, and experience a
+visible day/night rhythm.
+
+- [x] Make `E` toggle a 2x2 player crafting dialog similar to Minecraft.
+- [x] Keep movement and pointer-lock input paused or safely gated while the
+  crafting dialog is open.
+- [x] Add recipe validation and inventory transfer rules for 2x2 crafting.
+- [x] Make right-clicking a `crafting_table` block open a 3x3 crafting-table UI
+  instead of placing a block against it.
+- [x] Add 3x3 crafting-table recipes for axe, pickaxe, and sword.
+- [x] Add item definitions for axe, pickaxe, and sword inventory entries.
+- [x] Define what each first tool does in this milestone: axe improves wood and
+  leaf gathering, pickaxe improves stone gathering, and sword is the first held
+  combat item for future encounters.
+- [x] Move the sun over time with a 5 minute day and 5 minute night cycle.
+- [x] Update sky, ambient light, and directional light so the day/night cycle is
+  visible without making gameplay unreadable.
+- [x] Replace the HTML inventory/hotbar display with Minecraft-style small
+  in-game boxes rendered as part of the game HUD.
+- [x] Keep the inventory and crafting UI readable across desktop browser and
+  Electron window sizes.
+- [x] Add focused tests for crafting recipe matching, inventory consumption, and
+  crafting-table interaction routing.
+- [x] Add a manual playtest checklist item for opening inventory with `E`,
+  crafting tools, using a crafting table, and watching a full day/night cycle.
+
+Manual verification note: on 2026-07-01, `npm run typecheck`, `npm test`, and
+`npm run build` passed after adding 2x2 inventory crafting on `E`, 3x3
+crafting-table interaction, shaped recipes for sticks, axe, pickaxe, and sword,
+the 5 minute day / 5 minute night cycle, and compact in-game inventory boxes.
+The production build emitted Vite's Three.js bundle-size warning but completed
+successfully.
+
+## Milestone 11: Simple Generated Scenario
 
 Goal: produce the first AI-authored mini-adventure.
 
@@ -228,7 +269,7 @@ Goal: produce the first AI-authored mini-adventure.
 - [ ] Generate a landmark with lore, NPC question, and follow-up region tag.
 - [ ] Persist generated scenario state.
 
-## Milestone 11: First Playable Version
+## Milestone 12: First Playable Version
 
 Goal: a tiny but complete loop.
 
@@ -249,7 +290,7 @@ Goal: a tiny but complete loop.
 
 ## Immediate Next Step
 
-Start Milestone 10:
+Start Milestone 11:
 
 - [ ] Implement `place_structure` validation.
 - [ ] Implement one deterministic structure type.

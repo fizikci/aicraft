@@ -11,16 +11,15 @@
       <div id="crosshair" aria-hidden="true"></div>
       <section id="hud">
         <strong>AICraft</strong>
-        <span>Click to look. WASD moves, Space jumps, R resets.</span>
+        <span>Click to look. WASD moves, Space jumps, E crafts, R resets.</span>
         <span id="movement-debug">Move: -</span>
         <span id="keyboard-debug">Last: -</span>
       </section>
       <section id="inventory-panel">
         <div id="hotbar"></div>
-        <div id="crafting-controls">
-          <button id="craft-planks" type="button">Logs -> Planks</button>
-          <button id="craft-table" type="button">Planks -> Table</button>
-        </div>
+        <div id="inventory-items"></div>
+      </section>
+      <section id="settings-panel">
         <label id="audio-toggle-label">
           <input id="audio-muted" type="checkbox" />
           Mute
@@ -37,6 +36,19 @@
           <input id="pause-game" type="checkbox" />
           Pause
         </label>
+      </section>
+      <section id="crafting-dialog" hidden>
+        <div id="crafting-window">
+          <header>
+            <strong id="crafting-title">Crafting</strong>
+            <button id="crafting-close" type="button" aria-label="Close crafting">X</button>
+          </header>
+          <div id="crafting-body">
+            <div id="crafting-grid"></div>
+            <button id="crafting-output" type="button"></button>
+          </div>
+          <div id="crafting-hint"></div>
+        </div>
       </section>
       <aside id="ai-panel">
         <header>

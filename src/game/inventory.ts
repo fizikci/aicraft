@@ -1,7 +1,8 @@
 import type { BlockId } from "../world/terrain";
 
 export type PlaceableBlockId = Exclude<BlockId, "air">;
-export type InventoryItemId = PlaceableBlockId;
+export type ToolItemId = "stick" | "axe" | "pickaxe" | "sword";
+export type InventoryItemId = PlaceableBlockId | ToolItemId;
 
 export interface InventoryState {
   items: Partial<Record<InventoryItemId, number>>;
@@ -22,6 +23,15 @@ export const PLACEABLE_BLOCKS: readonly PlaceableBlockId[] = [
   "planks",
   "crafting_table"
 ];
+
+export const CRAFTING_ITEMS: readonly InventoryItemId[] = [
+  "wood",
+  "planks",
+  "stone",
+  "stick"
+];
+
+export const TOOL_ITEMS: readonly ToolItemId[] = ["axe", "pickaxe", "sword"];
 
 export function createInventory(
   items: Partial<Record<InventoryItemId, number>> = {}
