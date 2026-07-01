@@ -27,6 +27,9 @@ describe("world coordinates", () => {
     expect(localBlockCoord(-1)).toBe(CHUNK_SIZE - 1);
     expect(localBlockCoord(-CHUNK_SIZE)).toBe(0);
     expect(localBlockCoord(-CHUNK_SIZE - 1)).toBe(CHUNK_SIZE - 1);
+    expect(localBlockCoord(8.16)).toBe(8);
+    expect(localBlockCoord(CHUNK_SIZE + 0.75)).toBe(0);
+    expect(localBlockCoord(-0.25)).toBe(CHUNK_SIZE - 1);
   });
 
   it("builds stable chunk ids from chunk coordinates", () => {

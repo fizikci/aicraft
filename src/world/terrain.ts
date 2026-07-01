@@ -23,6 +23,8 @@ export interface GenerateChunkInput {
   coord: ChunkCoord;
 }
 
+const noiseCache = new Map<string, number>();
+
 export function generateChunk(input: GenerateChunkInput): Chunk {
   const blocks: BlockId[] = Array.from(
     { length: CHUNK_SIZE * CHUNK_SIZE * CHUNK_SIZE },
@@ -71,17 +73,32 @@ export function createChunk(coord: ChunkCoord, blocks: BlockId[]): Chunk {
 }
 
 export function terrainHeight(seed: string, worldX: number, worldZ: number): number {
-  const broadHills =
-    valueNoise(seed, Math.floor(worldX / 5), Math.floor(worldZ / 5), "broad") % 7;
-  const ridges =
-    valueNoise(seed, Math.floor((worldX + worldZ) / 4), Math.floor((worldX - worldZ) / 4), "ridge") %
-    5;
-  const detail = hashToPositiveInt(`${seed}:detail:${worldX}:${worldZ}`) % 3;
-  const mountain = valueNoise(seed, Math.floor(worldX / 11), Math.floor(worldZ / 11), "mountain") > 3400000000
-    ? 3
-    : 0;
+  const distanceFromSpawn = Math.hypot(worldX, worldZ);
+  const plainHeight = 5 + Math.round(smoothValueNoise(seed, worldX, worldZ, 24, "plain") * 1);
 
-  return Math.min(14, 3 + broadHills + Math.floor(ridges / 2) + detail + mountain);
+  if (distanceFromSpawn <= 24) {
+    return plainHeight;
+  }
+
+  const plainBlend = smoothStep(24, 46, distanceFromSpawn);
+  const hillHeight =
+    4 +
+    Math.round(smoothValueNoise(seed, worldX, worldZ, 18, "hill") * 4) +
+    Math.round(smoothValueNoise(seed, worldX, worldZ, 42, "broad") * 3) +
+    Math.round(smoothValueNoise(seed, worldX, worldZ, 14, "ridge") * 2 * plainBlend);
+
+  if (distanceFromSpawn < 52) {
+    return clamp(Math.round(plainHeight * (1 - plainBlend) + hillHeight * plainBlend), 3, 14);
+  }
+
+  const mountainBlend = smoothStep(52, 86, distanceFromSpawn);
+  const mountainNoise = smoothValueNoise(seed, worldX, worldZ, 36, "mountain");
+  const mountainHeight =
+    mountainBlend * Math.max(0, Math.round((mountainNoise - 0.62) * 20));
+  const blendedHeight =
+    plainHeight * (1 - plainBlend) + hillHeight * plainBlend + mountainHeight;
+
+  return clamp(Math.round(blendedHeight), 3, 14);
 }
 
 function blockForHeight(
@@ -130,7 +147,7 @@ function addTrees(seed: string, chunk: Chunk): void {
 }
 
 function shouldPlaceTree(seed: string, worldX: number, worldZ: number): boolean {
-  return hashToPositiveInt(`${seed}:tree:${worldX}:${worldZ}`) % 97 === 0;
+  return hashToPositiveInt(`${seed}:tree:${worldX}:${worldZ}`) % 149 === 0;
 }
 
 function findSurfaceY(chunk: Chunk, x: number, z: number): number | undefined {
@@ -181,7 +198,13 @@ function shouldExposeStone(
   worldZ: number,
   height: number
 ): boolean {
-  return height >= 10 && hashToPositiveInt(`${seed}:rock:${worldX}:${worldZ}`) % 4 === 0;
+  const distanceFromSpawn = Math.hypot(worldX, worldZ);
+
+  return (
+    distanceFromSpawn > 44 &&
+    height >= 10 &&
+    smoothValueNoise(seed, worldX, worldZ, 10, "rock") > 0.58
+  );
 }
 
 function blockIndex(x: number, y: number, z: number): number {
@@ -207,13 +230,66 @@ function isInChunkBounds(x: number, y: number, z: number): boolean {
   );
 }
 
-function valueNoise(
+function smoothValueNoise(
+  seed: string,
+  worldX: number,
+  worldZ: number,
+  scale: number,
+  salt: string
+): number {
+  const sampleX = worldX / scale;
+  const sampleZ = worldZ / scale;
+  const left = Math.floor(sampleX);
+  const top = Math.floor(sampleZ);
+  const localX = sampleX - left;
+  const localZ = sampleZ - top;
+  const topLeft = normalizedHash(seed, left, top, salt);
+  const topRight = normalizedHash(seed, left + 1, top, salt);
+  const bottomLeft = normalizedHash(seed, left, top + 1, salt);
+  const bottomRight = normalizedHash(seed, left + 1, top + 1, salt);
+  const easedX = smootherStep(localX);
+  const easedZ = smootherStep(localZ);
+
+  return lerp(
+    lerp(topLeft, topRight, easedX),
+    lerp(bottomLeft, bottomRight, easedX),
+    easedZ
+  );
+}
+
+function normalizedHash(
   seed: string,
   sampleX: number,
   sampleZ: number,
   salt: string
 ): number {
-  return hashToPositiveInt(`${seed}:${salt}:${sampleX}:${sampleZ}`);
+  const key = `${seed}:${salt}:${sampleX}:${sampleZ}`;
+  const cached = noiseCache.get(key);
+
+  if (cached !== undefined) {
+    return cached;
+  }
+
+  const value = hashToPositiveInt(key) / 0xffffffff;
+  noiseCache.set(key, value);
+  return value;
+}
+
+function smoothStep(edge0: number, edge1: number, value: number): number {
+  const x = clamp((value - edge0) / (edge1 - edge0), 0, 1);
+  return x * x * (3 - 2 * x);
+}
+
+function smootherStep(value: number): number {
+  return value * value * value * (value * (value * 6 - 15) + 10);
+}
+
+function lerp(start: number, end: number, amount: number): number {
+  return start + (end - start) * amount;
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), max);
 }
 
 function hashToPositiveInt(input: string): number {

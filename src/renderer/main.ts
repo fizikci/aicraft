@@ -21,12 +21,12 @@ import {
   type PlaceableBlockId
 } from "../game/inventory";
 import { shouldHandleGameKeyboardInput } from "./inputFocus";
+import { applyMouseLook, type MovementInput } from "./playerCamera";
 import {
-  applyMouseLook,
-  createDefaultPlayerCamera,
-  movePlayerCamera,
-  type MovementInput
-} from "./playerCamera";
+  createDefaultPlayerPhysics,
+  movePlayerWithPhysics,
+  type GroundedMovementInput
+} from "./playerPhysics";
 import type { BlockPosition } from "../world/blockEditing";
 import { mineBlock, placeBlock } from "../world/blockEditing";
 import { raycastChunk, type TargetedBlock } from "../world/blockTargeting";
@@ -87,6 +87,14 @@ const aiGenerateRegion = requireElement(
   document.querySelector<HTMLButtonElement>("#ai-generate-region"),
   "#ai-generate-region"
 );
+const movementDebug = requireElement(
+  document.querySelector<HTMLElement>("#movement-debug"),
+  "#movement-debug"
+);
+const keyboardDebug = requireElement(
+  document.querySelector<HTMLElement>("#keyboard-debug"),
+  "#keyboard-debug"
+);
 const hotbar = requireElement(
   document.querySelector<HTMLDivElement>("#hotbar"),
   "#hotbar"
@@ -132,7 +140,7 @@ const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0x87b5d7, 30, 90);
 
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 1000);
-let playerCamera = createDefaultPlayerCamera();
+let playerCamera = createDefaultPlayerPhysics();
 
 const sun = new THREE.DirectionalLight(0xfff4d0, 2.5);
 sun.position.set(16, 32, 20);
@@ -188,11 +196,15 @@ scene.add(highlight);
 
 syncVisibleChunks();
 
-const pressedKeys = new Set<string>();
+type MovementAction = "forward" | "backward" | "left" | "right" | "jump";
+
+const pressedKeys = new Set<MovementAction>();
+const handledKeyboardEvents = new WeakSet<KeyboardEvent>();
 let lastFrameTime = performance.now();
 renderInventoryPanel();
 
 gameCanvas.addEventListener("pointerdown", (event) => {
+  gameCanvas.focus();
   updateAmbientAudio();
 
   if (!isPointerLocked()) {
@@ -280,14 +292,40 @@ document.addEventListener("mousemove", (event) => {
     return;
   }
 
-  playerCamera = applyMouseLook(playerCamera, {
+  const nextLook = applyMouseLook(playerCamera, {
     movementX: event.movementX,
     movementY: event.movementY
   });
+  playerCamera = {
+    ...playerCamera,
+    yaw: nextLook.yaw,
+    pitch: nextLook.pitch
+  };
 });
 
-window.addEventListener("keydown", (event) => {
-  if (!shouldHandleGameKeyboardInput(event.target)) {
+window.addEventListener("keydown", handleKeyDown, true);
+document.addEventListener("keydown", handleKeyDown, true);
+
+window.addEventListener("keyup", handleKeyUp, true);
+document.addEventListener("keyup", handleKeyUp, true);
+
+function handleKeyDown(event: KeyboardEvent): void {
+  if (handledKeyboardEvents.has(event)) {
+    return;
+  }
+
+  handledKeyboardEvents.add(event);
+  renderKeyboardDebug(event);
+
+  if (!shouldHandleKeyboardEvent(event)) {
+    return;
+  }
+
+  const movementAction = movementActionFromKeyboardEvent(event);
+
+  if (movementAction !== undefined) {
+    event.preventDefault();
+    pressedKeys.add(movementAction);
     return;
   }
 
@@ -296,7 +334,7 @@ window.addEventListener("keydown", (event) => {
   }
 
   if (event.code === "KeyR") {
-    playerCamera = createDefaultPlayerCamera();
+    playerCamera = createDefaultPlayerPhysics();
     return;
   }
 
@@ -308,23 +346,32 @@ window.addEventListener("keydown", (event) => {
     return;
   }
 
-  if (isMovementKey(event.code)) {
-    event.preventDefault();
-    pressedKeys.add(event.code);
-  }
-});
+}
 
-window.addEventListener("keyup", (event) => {
-  if (!shouldHandleGameKeyboardInput(event.target)) {
+function handleKeyUp(event: KeyboardEvent): void {
+  if (handledKeyboardEvents.has(event)) {
+    return;
+  }
+
+  handledKeyboardEvents.add(event);
+  renderKeyboardDebug(event);
+
+  if (!shouldHandleKeyboardEvent(event)) {
     pressedKeys.clear();
     return;
   }
 
-  if (isMovementKey(event.code)) {
+  const movementAction = movementActionFromKeyboardEvent(event);
+
+  if (movementAction !== undefined) {
     event.preventDefault();
-    pressedKeys.delete(event.code);
+    pressedKeys.delete(movementAction);
   }
-});
+}
+
+function shouldHandleKeyboardEvent(event: KeyboardEvent): boolean {
+  return isPointerLocked() || shouldHandleGameKeyboardInput(event.target);
+}
 
 window.addEventListener("resize", resize);
 resize();
@@ -379,13 +426,17 @@ function animate(): void {
   const deltaSeconds = Math.min((frameTime - lastFrameTime) / 1000, 0.1);
   lastFrameTime = frameTime;
 
+  syncVisibleChunks();
+
   if (!isPaused) {
-    playerCamera = movePlayerCamera(
+    playerCamera = movePlayerWithPhysics(
       playerCamera,
-      movementInputFromKeys(pressedKeys),
-      deltaSeconds
+      groundedMovementInputFromKeys(pressedKeys),
+      deltaSeconds,
+      groundHeightAt
     );
   }
+
   syncVisibleChunks();
   updateAiRegion();
 
@@ -402,30 +453,65 @@ function animate(): void {
   );
   camera.lookAt(camera.position.clone().add(lookDirection));
   updateTargetedBlock(lookDirection);
+  renderMovementDebug();
   renderer.render(scene, camera);
 }
 
-function movementInputFromKeys(keys: ReadonlySet<string>): MovementInput {
+function movementInputFromKeys(keys: ReadonlySet<MovementAction>): MovementInput {
   return {
-    forward: keys.has("KeyW"),
-    backward: keys.has("KeyS"),
-    left: keys.has("KeyA"),
-    right: keys.has("KeyD"),
-    up: keys.has("Space"),
-    down: keys.has("ShiftLeft") || keys.has("ShiftRight")
+    forward: keys.has("forward"),
+    backward: keys.has("backward"),
+    left: keys.has("left"),
+    right: keys.has("right"),
+    up: false,
+    down: false
   };
 }
 
-function isMovementKey(code: string): boolean {
-  return [
-    "KeyW",
-    "KeyA",
-    "KeyS",
-    "KeyD",
-    "Space",
-    "ShiftLeft",
-    "ShiftRight"
-  ].includes(code);
+function groundedMovementInputFromKeys(
+  keys: ReadonlySet<MovementAction>
+): GroundedMovementInput {
+  return {
+    ...movementInputFromKeys(keys),
+    jump: keys.has("jump")
+  };
+}
+
+function movementActionFromKeyboardEvent(
+  event: KeyboardEvent
+): MovementAction | undefined {
+  switch (event.code) {
+    case "KeyW":
+    case "ArrowUp":
+      return "forward";
+    case "KeyS":
+    case "ArrowDown":
+      return "backward";
+    case "KeyA":
+    case "ArrowLeft":
+      return "left";
+    case "KeyD":
+    case "ArrowRight":
+      return "right";
+    case "Space":
+      return "jump";
+  }
+
+  switch (event.key.toLowerCase()) {
+    case "w":
+      return "forward";
+    case "s":
+      return "backward";
+    case "a":
+      return "left";
+    case "d":
+      return "right";
+    case " ":
+    case "spacebar":
+      return "jump";
+  }
+
+  return undefined;
 }
 
 function isPointerLocked(): boolean {
@@ -674,6 +760,32 @@ function chunkWorldOrigin(coord: { x: number; y: number; z: number }): THREE.Vec
   );
 }
 
+function groundHeightAt(worldX: number, worldZ: number): number | undefined {
+  const coord = {
+    x: worldToChunkCoord(worldX),
+    y: 0,
+    z: worldToChunkCoord(worldZ)
+  };
+  const chunk = loadedChunks.get(chunkId(coord));
+
+  if (chunk === undefined) {
+    return undefined;
+  }
+
+  const localX = localBlockCoord(worldX);
+  const localZ = localBlockCoord(worldZ);
+
+  for (let y = CHUNK_SIZE - 1; y >= 0; y -= 1) {
+    const block = chunk.getBlock(localX, y, localZ);
+
+    if (block !== "air" && block !== "leaves") {
+      return y + 1;
+    }
+  }
+
+  return undefined;
+}
+
 function regionIdFromChunk(coord: { x: number; z: number }): string {
   return `region:${coord.x}:${coord.z}`;
 }
@@ -744,6 +856,25 @@ function renderInventoryPanel(): void {
       return button;
     })
   );
+}
+
+function renderMovementDebug(): void {
+  const keys =
+    pressedKeys.size === 0 ? "-" : Array.from(pressedKeys.values()).join(",");
+  movementDebug.textContent = `Move: ${keys} x:${playerCamera.position.x.toFixed(
+    1
+  )} z:${playerCamera.position.z.toFixed(1)} ${
+    playerCamera.grounded ? "ground" : "air"
+  }`;
+}
+
+function renderKeyboardDebug(event: KeyboardEvent): void {
+  const target = event.target;
+  const targetName =
+    target instanceof Element ? target.tagName.toLowerCase() : "unknown";
+  keyboardDebug.textContent = `Last: ${event.type} key=${event.key || "-"} code=${
+    event.code || "-"
+  } target=${targetName}`;
 }
 
 function blockFromHotbarKey(code: string): PlaceableBlockId | undefined {

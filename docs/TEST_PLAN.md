@@ -32,6 +32,10 @@ This test plan is ordered for test-driven development. Each item should become a
 - [x] Tree placement is deterministic for the same seed and chunk coordinate.
 - [x] Trees include wood trunk blocks and leaf blocks.
 - [x] Tree generation does not write outside valid chunk bounds.
+- [x] Spawn terrain contains a broad walkable plain with limited height changes.
+- [x] Neighboring terrain columns usually differ by no more than one block near
+  plains and gentle slopes.
+- [x] Mountain and exposed-rock terrain is still generated away from spawn.
 
 ## Phase 4: Chunk Storage And Persistence
 
@@ -52,6 +56,11 @@ This test plan is ordered for test-driven development. Each item should become a
 7. [x] Placing a block consumes the selected inventory item.
 8. [x] The player cannot place a block they do not have.
 9. [x] Hotbar selection changes the block used for placement.
+10. [x] The player stays at eye height above the ground while walking.
+11. [x] Space jumps only when grounded.
+12. [x] Gravity pulls the player down while airborne.
+13. [x] Walking off a cliff causes falling.
+14. [x] Holding Space does not double-jump while airborne.
 
 ## Phase 5A: Crafting And Audio
 

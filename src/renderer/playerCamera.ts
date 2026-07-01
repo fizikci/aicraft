@@ -44,7 +44,6 @@ export function movePlayerCamera(
 ): PlayerCameraState {
   const forward = Number(input.forward) - Number(input.backward);
   const strafe = Number(input.right) - Number(input.left);
-  const vertical = Number(input.up) - Number(input.down);
   const horizontalLength = Math.hypot(forward, strafe);
   const horizontalScale = horizontalLength === 0 ? 0 : 1 / horizontalLength;
   const distance = PLAYER_MOVE_SPEED * deltaSeconds;
@@ -60,7 +59,7 @@ export function movePlayerCamera(
       x:
         camera.position.x +
         (localStrafe * cosYaw + localForward * sinYaw) * distance,
-      y: camera.position.y + vertical * distance,
+      y: camera.position.y,
       z:
         camera.position.z +
         (localStrafe * -sinYaw + localForward * -cosYaw) * distance

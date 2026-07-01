@@ -11,7 +11,8 @@ export function worldToChunkCoord(worldCoord: number): number {
 }
 
 export function localBlockCoord(worldCoord: number): number {
-  return ((worldCoord % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE;
+  const blockCoord = Math.floor(worldCoord);
+  return ((blockCoord % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE;
 }
 
 export function chunkId(coord: ChunkCoord): string {

@@ -23,7 +23,7 @@ local persistence for player edits and generated world state.
 - [x] First WebGL renderer showing one generated chunk.
 - [x] Electron shell scaffolded.
 - [x] Culled chunk mesh data rendered through Three.js.
-- [x] Basic no-clip first-person camera controls.
+- [x] Basic first-person camera controls, later upgraded to grounded physics.
 - [x] Block targeting, mining, placing, and edited chunk saving.
 - [x] Multi-chunk streaming around the player.
 - [x] Electron app baseline with config and preload contracts.
@@ -31,6 +31,8 @@ local persistence for player edits and generated world state.
 - [x] First real OpenAI provider implementation behind the AI provider contract.
 - [x] Playable world foundation with textured blocks, richer terrain, trees,
   inventory, crafting, and audio controls.
+- [x] Grounded movement with Space jump, gravity, cliff falling, and smoother
+  walkable terrain.
 
 ## Milestone 1: Render Real Voxel Meshes
 
@@ -189,7 +191,33 @@ audio controls, pause/debug settings, and the manual playtest checklist. The
 production build emitted Vite's Three.js bundle-size warning but completed
 successfully.
 
-## Milestone 9: Simple Generated Scenario
+## Milestone 9: Grounded Movement And Smooth Terrain
+
+Goal: make exploration walkable before adding AI-authored structures. The player
+should stay on the ground, jump with Space, fall from cliffs, and move across
+terrain that has broad plains, gentle slopes, sparse trees, and rock/mountain
+areas instead of noisy jagged columns.
+
+- [x] Replace no-clip vertical movement with gravity-driven grounded movement.
+- [x] Make Space jump only when the player is grounded.
+- [x] Make the player fall when walking off a cliff or mined ledge.
+- [x] Keep the camera at a stable eye height above the terrain surface.
+- [x] Add tests for ground snapping, jumping, falling, and no double-jump.
+- [x] Smooth terrain height generation so nearby columns usually change
+  gradually.
+- [x] Bias the spawn area toward a broad, walkable plain with slight slope.
+- [x] Keep sparse trees around plains without blocking every path.
+- [x] Push taller exposed rock and mountain terrain farther from the initial
+  spawn area.
+- [x] Add a manual playtest checklist item for walking, jumping, and falling.
+
+Manual verification note: on 2026-06-28, `npm run typecheck`, `npm test`, and
+`npm run build` passed after replacing vertical no-clip movement with grounded
+physics, Space jumping, gravity, cliff falling, and smoother terrain generation.
+The production build emitted Vite's Three.js bundle-size warning but completed
+successfully.
+
+## Milestone 10: Simple Generated Scenario
 
 Goal: produce the first AI-authored mini-adventure.
 
@@ -200,13 +228,14 @@ Goal: produce the first AI-authored mini-adventure.
 - [ ] Generate a landmark with lore, NPC question, and follow-up region tag.
 - [ ] Persist generated scenario state.
 
-## Milestone 10: First Playable Version
+## Milestone 11: First Playable Version
 
 Goal: a tiny but complete loop.
 
 - [ ] Start the app.
 - [ ] Move through several chunks.
 - [ ] Explore hills, exposed stone, dirt, grass, and trees.
+- [ ] Walk on the ground, jump with Space, and fall from cliffs.
 - [ ] Mine and place textured blocks.
 - [ ] Gather wood and stone resources.
 - [ ] Craft at least one item or block with a crafting table interaction.
@@ -220,7 +249,7 @@ Goal: a tiny but complete loop.
 
 ## Immediate Next Step
 
-Start Milestone 9:
+Start Milestone 10:
 
 - [ ] Implement `place_structure` validation.
 - [ ] Implement one deterministic structure type.

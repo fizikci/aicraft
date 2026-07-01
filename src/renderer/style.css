@@ -75,6 +75,16 @@ body,
   color: #b9c7ba;
 }
 
+#movement-debug {
+  min-width: 160px;
+  font-variant-numeric: tabular-nums;
+}
+
+#keyboard-debug {
+  min-width: 220px;
+  font-variant-numeric: tabular-nums;
+}
+
 #inventory-panel {
   position: fixed;
   left: 16px;

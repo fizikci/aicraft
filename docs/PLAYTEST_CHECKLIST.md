@@ -9,6 +9,10 @@ Use this checklist for manual milestone smoke tests after automated tests pass.
   and crafting table blocks when present.
 - [ ] Move through several chunks and confirm hills, exposed stone, and trees are
   visible.
+- [ ] Confirm the spawn area has a broad walkable plain with slight slopes.
+- [ ] Confirm Space jumps instead of flying upward.
+- [ ] Walk off a ledge or cliff and confirm the player falls.
+- [ ] Confirm holding Space while airborne does not keep climbing.
 - [ ] Mine grass, dirt, stone, and wood.
 - [ ] Confirm mined blocks increase the matching hotbar inventory count.
 - [ ] Select several hotbar slots with number keys and mouse clicks.

@@ -34,7 +34,7 @@ It is responsible for:
 - Creating the `WebGLRenderer`, `Scene`, `PerspectiveCamera`, lights, and terrain
   group.
 - Tracking keyboard and mouse input.
-- Moving the no-clip first-person camera.
+- Moving the grounded first-person player with gravity and jump physics.
 - Loading and unloading chunks around the player.
 - Raycasting from the camera to find the targeted block.
 - Mining and placing blocks.
@@ -107,25 +107,34 @@ The important optimization is face culling in `src/world/chunkMesh.ts`. Faces
 between two solid blocks are skipped. This is what makes rendering chunks more
 scalable than rendering every block as a full cube.
 
-### Player Camera And Input
+### Player Camera, Physics, And Input
 
-Primary file: `src/renderer/playerCamera.ts`
+Primary files:
 
-The camera is a simple no-clip first-person camera. It stores:
+- `src/renderer/playerCamera.ts`
+- `src/renderer/playerPhysics.ts`
+
+The camera/input layer stores:
 
 - Position.
 - Yaw.
 - Pitch.
 
+The physics layer extends that state with:
+
+- Vertical velocity.
+- Grounded/airborne state.
+
 Movement is derived from keyboard state:
 
 - `W`, `A`, `S`, `D` move horizontally.
-- `Space` moves up.
-- `Shift` moves down.
+- `Space` jumps when grounded.
 - `R` resets the camera.
 
 Mouse movement applies pointer-lock look controls. Pitch is clamped to avoid
-flipping the view.
+flipping the view. Vertical movement is owned by grounded physics: gravity pulls
+the player down, gentle slopes keep the player attached to ground, and walking
+off cliffs causes falling.
 
 ### Block Targeting And Editing
 

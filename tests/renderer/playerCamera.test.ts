@@ -39,15 +39,15 @@ describe("player camera controls", () => {
     );
   });
 
-  it("supports vertical no-clip fly movement", () => {
+  it("leaves vertical movement to grounded physics", () => {
     const camera = createDefaultPlayerCamera();
 
-    expect(movePlayerCamera(camera, input({ up: true }), 1).position.y).toBeGreaterThan(
+    expect(movePlayerCamera(camera, input({ up: true }), 1).position.y).toBe(
       camera.position.y
     );
-    expect(
-      movePlayerCamera(camera, input({ down: true }), 1).position.y
-    ).toBeLessThan(camera.position.y);
+    expect(movePlayerCamera(camera, input({ down: true }), 1).position.y).toBe(
+      camera.position.y
+    );
   });
 
   it("updates yaw and clamps pitch from mouse movement", () => {

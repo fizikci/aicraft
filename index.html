@@ -7,11 +7,13 @@
   </head>
   <body>
     <main id="app">
-      <canvas id="game"></canvas>
+      <canvas id="game" tabindex="0"></canvas>
       <div id="crosshair" aria-hidden="true"></div>
       <section id="hud">
         <strong>AICraft</strong>
-        <span>Click to look. WASD moves, Space/Shift flies, R resets.</span>
+        <span>Click to look. WASD moves, Space jumps, R resets.</span>
+        <span id="movement-debug">Move: -</span>
+        <span id="keyboard-debug">Last: -</span>
       </section>
       <section id="inventory-panel">
         <div id="hotbar"></div>

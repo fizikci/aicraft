@@ -38,11 +38,41 @@ describe("deterministic terrain", () => {
     expect(column[grassY - 3]).toBe("stone");
   });
 
-  it("creates visible hill and mountain height variation", () => {
+  it("keeps the spawn area broad and walkable", () => {
+    const heights: number[] = [];
+
+    for (let x = -12; x <= 12; x += 1) {
+      for (let z = -12; z <= 12; z += 1) {
+        heights.push(terrainHeight("walkable-spawn", x, z));
+      }
+    }
+
+    expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(2);
+  });
+
+  it("usually changes neighboring plain heights gradually", () => {
+    const sharpSteps: number[] = [];
+
+    for (let x = -16; x < 16; x += 1) {
+      for (let z = -16; z < 16; z += 1) {
+        const height = terrainHeight("smooth-plains", x, z);
+        sharpSteps.push(Math.abs(height - terrainHeight("smooth-plains", x + 1, z)));
+        sharpSteps.push(Math.abs(height - terrainHeight("smooth-plains", x, z + 1)));
+      }
+    }
+
+    expect(sharpSteps.filter((step) => step > 1)).toHaveLength(0);
+  });
+
+  it("creates visible hill and mountain height variation away from spawn", () => {
     const heights = new Set<number>();
 
-    for (let x = 0; x < CHUNK_SIZE * 2; x += 1) {
-      for (let z = 0; z < CHUNK_SIZE * 2; z += 1) {
+    for (let x = -128; x <= 128; x += 1) {
+      for (let z = -128; z <= 128; z += 1) {
+        if (Math.hypot(x, z) < 60) {
+          continue;
+        }
+
         heights.add(terrainHeight("mountainous", x, z));
       }
     }
@@ -52,7 +82,7 @@ describe("deterministic terrain", () => {
   });
 
   it("can expose stone on high terrain", () => {
-    const chunk = generateChunk({ seed: "rocky-ridges", coord: { x: 0, y: 0, z: 0 } });
+    const chunk = findChunkWithExposedStone("rocky-ridges");
 
     expect(chunk.blocks).toContain("stone");
     expect(hasExposedStone(chunk.blocks)).toBe(true);
@@ -106,4 +136,22 @@ function findChunkWithTree(seed: string): { x: number; y: number; z: number } {
   }
 
   throw new Error("Expected deterministic test seed to produce a tree nearby");
+}
+
+function findChunkWithExposedStone(seed: string) {
+  for (let z = -8; z <= 8; z += 1) {
+    for (let x = -8; x <= 8; x += 1) {
+      if (Math.hypot(x * CHUNK_SIZE, z * CHUNK_SIZE) < 48) {
+        continue;
+      }
+
+      const chunk = generateChunk({ seed, coord: { x, y: 0, z } });
+
+      if (hasExposedStone(chunk.blocks)) {
+        return chunk;
+      }
+    }
+  }
+
+  throw new Error("Expected deterministic test seed to produce exposed stone");
 }
