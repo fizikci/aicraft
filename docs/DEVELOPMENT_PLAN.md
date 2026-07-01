@@ -239,7 +239,7 @@ visible day/night rhythm.
 - [x] Define what each first tool does in this milestone: axe improves wood and
   leaf gathering, pickaxe improves stone gathering, and sword is the first held
   combat item for future encounters.
-- [x] Move the sun over time with a 5 minute day and 5 minute night cycle.
+- [x] Move the sun over time with a 20 minute day and 20 minute night cycle.
 - [x] Update sky, ambient light, and directional light so the day/night cycle is
   visible without making gameplay unreadable.
 - [x] Replace the HTML inventory/hotbar display with Minecraft-style small
@@ -254,7 +254,7 @@ visible day/night rhythm.
 Manual verification note: on 2026-07-01, `npm run typecheck`, `npm test`, and
 `npm run build` passed after adding 2x2 inventory crafting on `E`, 3x3
 crafting-table interaction, shaped recipes for sticks, axe, pickaxe, and sword,
-the 5 minute day / 5 minute night cycle, and compact in-game inventory boxes.
+the 20 minute day / 20 minute night cycle, and compact in-game inventory boxes.
 The production build emitted Vite's Three.js bundle-size warning but completed
 successfully.
 

@@ -8,8 +8,8 @@ export interface DayNightState {
   };
 }
 
-export const DAY_SECONDS = 5 * 60;
-export const NIGHT_SECONDS = 5 * 60;
+export const DAY_SECONDS = 20 * 60;
+export const NIGHT_SECONDS = 20 * 60;
 export const FULL_DAY_NIGHT_SECONDS = DAY_SECONDS + NIGHT_SECONDS;
 
 export function dayNightStateAt(

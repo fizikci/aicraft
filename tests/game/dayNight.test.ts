@@ -8,10 +8,10 @@ import {
 } from "@/game/dayNight";
 
 describe("day night cycle", () => {
-  it("uses a 5 minute day and 5 minute night", () => {
-    expect(DAY_SECONDS).toBe(300);
-    expect(NIGHT_SECONDS).toBe(300);
-    expect(FULL_DAY_NIGHT_SECONDS).toBe(600);
+  it("uses a 20 minute day and 20 minute night", () => {
+    expect(DAY_SECONDS).toBe(1200);
+    expect(NIGHT_SECONDS).toBe(1200);
+    expect(FULL_DAY_NIGHT_SECONDS).toBe(2400);
   });
 
   it("moves from daylight to night over the cycle", () => {

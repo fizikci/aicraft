@@ -128,7 +128,7 @@ function appendFace(
   face: FaceDirection
 ): void {
   const vertexStart = mesh.positions.length / 3;
-  const color = blockColor(block);
+  const color = blockColor(block, face.normal);
   const uvs = blockFaceUvs(block, face.normal);
 
   for (let cornerIndex = 0; cornerIndex < face.corners.length; cornerIndex += 1) {
@@ -175,23 +175,11 @@ function isInChunkBounds(x: number, y: number, z: number): boolean {
   );
 }
 
-function blockColor(block: Exclude<BlockId, "air">): readonly [number, number, number] {
-  switch (block) {
-    case "grass":
-      return [0.31, 0.6, 0.23];
-    case "dirt":
-      return [0.48, 0.32, 0.2];
-    case "stone":
-      return [0.49, 0.52, 0.55];
-    case "wood":
-      return [0.5, 0.3, 0.14];
-    case "leaves":
-      return [0.22, 0.45, 0.18];
-    case "planks":
-      return [0.7, 0.48, 0.25];
-    case "crafting_table":
-      return [0.62, 0.42, 0.22];
-  }
+function blockColor(
+  _block: Exclude<BlockId, "air">,
+  _normal: readonly [number, number, number]
+): readonly [number, number, number] {
+  return [1, 1, 1];
 }
 
 export type TextureTileId =
@@ -205,19 +193,19 @@ export type TextureTileId =
   | "planks"
   | "crafting_table";
 
-export const TEXTURE_ATLAS_COLUMNS = 4;
-export const TEXTURE_ATLAS_ROWS = 3;
+export const TEXTURE_ATLAS_COLUMNS = 16;
+export const TEXTURE_ATLAS_ROWS = 16;
 
 export const TEXTURE_TILES: Record<TextureTileId, { x: number; y: number }> = {
-  grass_top: { x: 0, y: 0 },
-  grass_side: { x: 1, y: 0 },
+  stone: { x: 1, y: 0 },
   dirt: { x: 2, y: 0 },
-  stone: { x: 3, y: 0 },
-  wood_side: { x: 0, y: 1 },
-  wood_top: { x: 1, y: 1 },
-  leaves: { x: 2, y: 1 },
-  planks: { x: 3, y: 1 },
-  crafting_table: { x: 0, y: 2 }
+  grass_side: { x: 3, y: 0 },
+  planks: { x: 4, y: 0 },
+  wood_side: { x: 4, y: 1 },
+  wood_top: { x: 5, y: 1 },
+  grass_top: { x: 2, y: 9 },
+  leaves: { x: 4, y: 3 },
+  crafting_table: { x: 11, y: 2 }
 };
 
 export function blockTextureTile(

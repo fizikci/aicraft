@@ -51,15 +51,11 @@ import {
   localBlockCoord,
   worldToChunkCoord
 } from "../world/coordinates";
-import {
-  generateChunkMeshData,
-  TEXTURE_ATLAS_COLUMNS,
-  TEXTURE_ATLAS_ROWS,
-  TEXTURE_TILES
-} from "../world/chunkMesh";
+import { generateChunkMeshData } from "../world/chunkMesh";
 import type { Chunk } from "../world/terrain";
 import { createTestWorld } from "../world/testWorld";
 import { WorldStore } from "../world/worldStore";
+import terrainTextureUrl from "./assets/terrain.png";
 import "./style.css";
 
 const gameCanvas = requireElement(
@@ -161,7 +157,7 @@ const craftingHint = requireElement(
 const renderer = new THREE.WebGLRenderer({ antialias: true, canvas: gameCanvas });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setClearColor(0x87b5d7);
-const blockTextureAtlas = createBlockTextureAtlas();
+const blockTextureAtlas = createTerrainTexture();
 const terrainMaterial = new THREE.MeshLambertMaterial({
   map: blockTextureAtlas,
   vertexColors: true
@@ -1271,55 +1267,12 @@ function soundFrequency(event: AudioEvent): number {
   }
 }
 
-function createBlockTextureAtlas(): THREE.CanvasTexture {
-  const tileSize = 32;
-  const canvas = document.createElement("canvas");
-  canvas.width = TEXTURE_ATLAS_COLUMNS * tileSize;
-  canvas.height = TEXTURE_ATLAS_ROWS * tileSize;
-  const context = canvas.getContext("2d");
-
-  if (context === null) {
-    throw new Error("Could not create texture atlas canvas context");
-  }
-
-  drawTile(context, "grass_top", tileSize, ["#3f8f31", "#58a83e", "#2d6f25"]);
-  drawTile(context, "grass_side", tileSize, ["#4f8a31", "#6b4a2e", "#8b623b"]);
-  drawTile(context, "dirt", tileSize, ["#6f452b", "#8a5a36", "#4c2f1f"]);
-  drawTile(context, "stone", tileSize, ["#777d83", "#9aa0a6", "#50565c"]);
-  drawTile(context, "wood_side", tileSize, ["#6c3f1e", "#8b5628", "#3e2412"]);
-  drawTile(context, "wood_top", tileSize, ["#8a5b2b", "#b27a3a", "#4f2d16"]);
-  drawTile(context, "leaves", tileSize, ["#2f6f2b", "#438b34", "#1f4d1f"]);
-  drawTile(context, "planks", tileSize, ["#9b6a32", "#c48a45", "#65401f"]);
-  drawTile(context, "crafting_table", tileSize, ["#7a4f2a", "#c09450", "#3b2414"]);
-
-  const texture = new THREE.CanvasTexture(canvas);
+function createTerrainTexture(): THREE.Texture {
+  const texture = new THREE.TextureLoader().load(terrainTextureUrl);
   texture.magFilter = THREE.NearestFilter;
   texture.minFilter = THREE.NearestFilter;
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
-}
-
-function drawTile(
-  context: CanvasRenderingContext2D,
-  tileId: keyof typeof TEXTURE_TILES,
-  tileSize: number,
-  palette: readonly [string, string, string]
-): void {
-  const tile = TEXTURE_TILES[tileId];
-  const left = tile.x * tileSize;
-  const top = tile.y * tileSize;
-  context.fillStyle = palette[0];
-  context.fillRect(left, top, tileSize, tileSize);
-
-  for (let y = 0; y < tileSize; y += 4) {
-    for (let x = 0; x < tileSize; x += 4) {
-      context.fillStyle = (x + y) % 12 === 0 ? palette[1] : palette[2];
-      context.globalAlpha = 0.22;
-      context.fillRect(left + x, top + y, 3, 3);
-    }
-  }
-
-  context.globalAlpha = 1;
 }
 
 function disposeMaterial(material: THREE.Material | THREE.Material[]): void {

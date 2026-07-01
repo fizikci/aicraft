@@ -45,4 +45,4 @@ Use this checklist for manual milestone smoke tests after automated tests pass.
 - [ ] Confirm the hotbar appears as compact in-game boxes and remains readable
   at narrow and wide window sizes.
 - [ ] Watch the sky and lighting long enough to confirm the sun moves through a
-  visible 5 minute day and 5 minute night cycle.
+  visible 20 minute day and 20 minute night cycle.

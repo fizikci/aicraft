@@ -4,6 +4,8 @@ import { CHUNK_SIZE } from "@/world/constants";
 import {
   blockTextureTile,
   generateChunkMeshData,
+  TEXTURE_ATLAS_COLUMNS,
+  TEXTURE_ATLAS_ROWS,
   TEXTURE_TILES
 } from "@/world/chunkMesh";
 import { createChunk, generateChunk } from "@/world/terrain";
@@ -58,6 +60,15 @@ describe("chunk mesh generation", () => {
     expect(blockTextureTile("crafting_table", [1, 0, 0])).toBe(
       "crafting_table"
     );
+    expect(TEXTURE_ATLAS_COLUMNS).toBe(16);
+    expect(TEXTURE_ATLAS_ROWS).toBe(16);
+    expect(TEXTURE_TILES.stone).toEqual({ x: 1, y: 0 });
+    expect(TEXTURE_TILES.dirt).toEqual({ x: 2, y: 0 });
+    expect(TEXTURE_TILES.grass_side).toEqual({ x: 3, y: 0 });
+    expect(TEXTURE_TILES.planks).toEqual({ x: 4, y: 0 });
+    expect(TEXTURE_TILES.wood_side).toEqual({ x: 4, y: 1 });
+    expect(TEXTURE_TILES.wood_top).toEqual({ x: 5, y: 1 });
+    expect(TEXTURE_TILES.grass_top).toEqual({ x: 2, y: 9 });
     expect(new Set(Object.values(TEXTURE_TILES).map(({ x, y }) => `${x}:${y}`)).size)
       .toBe(Object.keys(TEXTURE_TILES).length);
   });
