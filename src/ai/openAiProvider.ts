@@ -128,6 +128,8 @@ function systemInstructions(): string {
     "Create compact region enrichment for a voxel exploration prototype.",
     "Use only the provided tools.",
     "Do not describe raw block-by-block terrain.",
+    "Use add_scenario_entity for requested scenario objects such as houses, chests, gold, and NPCs.",
+    "Give every scenario entity a stable entityId and use parentEntityId plus relationToParent when one entity refers to another.",
     "Keep names, lore, and questions short enough for in-game UI."
   ].join(" ");
 }
@@ -138,6 +140,7 @@ function userInput(context: AiDirectorContext): string {
     regionId: context.regionId,
     existingWorldFacts: context.worldFacts,
     existingLoreEntries: context.loreEntries,
+    existingScenarioEntities: context.scenarioEntities,
     answeredNpcQuestions: context.npcAnswers
   });
 }
@@ -207,6 +210,74 @@ const OPENAI_TOOLS = [
         body: { type: "string", minLength: 1, maxLength: 1000 }
       },
       required: ["loreId", "regionId", "title", "body"]
+    }
+  },
+  {
+    type: "function",
+    name: "add_scenario_entity",
+    description:
+      "Add a durable scenario object, NPC, structure, or contained item with a stable ID for later references.",
+    strict: true,
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        entityId: { type: "string", minLength: 1, maxLength: 120 },
+        regionId: { type: "string", minLength: 1, maxLength: 120 },
+        entityType: {
+          type: "string",
+          enum: ["structure", "container", "item", "npc", "landmark"]
+        },
+        label: { type: "string", minLength: 1, maxLength: 120 },
+        description: { type: "string", minLength: 1, maxLength: 500 },
+        position: {
+          anyOf: [
+            {
+              type: "object",
+              additionalProperties: false,
+              properties: {
+                x: { type: "integer" },
+                y: { type: "integer" },
+                z: { type: "integer" }
+              },
+              required: ["x", "y", "z"]
+            },
+            { type: "null" }
+          ]
+        },
+        parentEntityId: {
+          anyOf: [
+            { type: "string", minLength: 1, maxLength: 120 },
+            { type: "null" }
+          ]
+        },
+        relationToParent: {
+          anyOf: [
+            {
+              type: "string",
+              enum: ["inside", "in_front_of", "on_top_of", "near"]
+            },
+            { type: "null" }
+          ]
+        },
+        quantity: {
+          anyOf: [
+            { type: "integer", minimum: 1, maximum: 1000000 },
+            { type: "null" }
+          ]
+        }
+      },
+      required: [
+        "entityId",
+        "regionId",
+        "entityType",
+        "label",
+        "description",
+        "position",
+        "parentEntityId",
+        "relationToParent",
+        "quantity"
+      ]
     }
   }
 ] as const;

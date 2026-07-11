@@ -52,8 +52,8 @@ import {
   worldToChunkCoord
 } from "../world/coordinates";
 import { generateChunkMeshData } from "../world/chunkMesh";
-import type { Chunk } from "../world/terrain";
-import { createTestWorld } from "../world/testWorld";
+import type { BlockId, Chunk } from "../world/terrain";
+import { createTestWorld, type ScenarioEntity } from "../world/testWorld";
 import { WorldStore } from "../world/worldStore";
 import terrainTextureUrl from "./assets/terrain.png";
 import "./style.css";
@@ -73,6 +73,10 @@ const aiRegionTheme = requireElement(
 const aiLoreList = requireElement(
   document.querySelector<HTMLUListElement>("#ai-lore-list"),
   "#ai-lore-list"
+);
+const aiScenarioList = requireElement(
+  document.querySelector<HTMLUListElement>("#ai-scenario-list"),
+  "#ai-scenario-list"
 );
 const aiQuestionForm = requireElement(
   document.querySelector<HTMLFormElement>("#ai-question-form"),
@@ -270,7 +274,10 @@ aiQuestionForm.addEventListener("submit", (event) => {
     renderAiPanel();
     void aiRuntime
       .enterRegion(activeRegionId, { refresh: true })
-      .then(renderAiPanel);
+      .then(() => {
+        materializeScenarioEntities(aiRuntime.snapshot().scenarioEntities);
+        renderAiPanel();
+      });
   }
 });
 
@@ -279,12 +286,17 @@ aiGenerateRegion.addEventListener("click", () => {
     activeRegionId ?? regionIdFromChunk(chunkCoordFromWorldPosition(playerCamera.position));
   activeRegionId = regionId;
   aiGenerateRegion.disabled = true;
+  aiGenerateRegion.textContent = "Generating...";
   renderAiPanel();
   void aiRuntime
     .enterRegion(regionId, { refresh: true })
-    .then(renderAiPanel)
+    .then(() => {
+      materializeScenarioEntities(aiRuntime.snapshot().scenarioEntities);
+      renderAiPanel();
+    })
     .finally(() => {
       aiGenerateRegion.disabled = false;
+      aiGenerateRegion.textContent = "Generate This Region";
     });
 });
 
@@ -686,6 +698,191 @@ function saveAndRebuildChunk(targetChunkKey: string, editedChunk: Chunk): void {
   renderChunk(restoredChunk);
 }
 
+function materializeScenarioEntities(entities: ScenarioEntity[]): void {
+  const editedChunks = new Map<string, Chunk>();
+  const entitiesById = new Map(
+    entities.map((entity) => [entity.entityId, entity])
+  );
+
+  for (const entity of entities) {
+    if (entity.entityType === "structure") {
+      materializeHouse(entity, editedChunks);
+    }
+  }
+
+  for (const entity of entities) {
+    if (entity.entityType !== "structure") {
+      materializeScenarioMarker(entity, entitiesById, editedChunks);
+    }
+  }
+
+  commitScenarioEdits(editedChunks);
+}
+
+function materializeHouse(
+  entity: ScenarioEntity,
+  editedChunks: Map<string, Chunk>
+): void {
+  const position = scenarioEntityWorldPosition(entity);
+
+  if (position === undefined) {
+    return;
+  }
+
+  const base = {
+    x: Math.round(position.x),
+    y: Math.max(1, Math.round(position.y)),
+    z: Math.round(position.z)
+  };
+
+  for (let dx = -2; dx <= 2; dx += 1) {
+    for (let dz = -2; dz <= 2; dz += 1) {
+      setScenarioBlock(editedChunks, base.x + dx, base.y, base.z + dz, "planks");
+
+      for (let dy = 1; dy <= 3; dy += 1) {
+        const isWall = Math.abs(dx) === 2 || Math.abs(dz) === 2;
+        const isDoor = dz === -2 && dx === 0 && dy <= 2;
+        setScenarioBlock(
+          editedChunks,
+          base.x + dx,
+          base.y + dy,
+          base.z + dz,
+          isWall && !isDoor ? "planks" : "air"
+        );
+      }
+
+      setScenarioBlock(
+        editedChunks,
+        base.x + dx,
+        base.y + 4,
+        base.z + dz,
+        "planks"
+      );
+    }
+  }
+}
+
+function materializeScenarioMarker(
+  entity: ScenarioEntity,
+  entitiesById: ReadonlyMap<string, ScenarioEntity>,
+  editedChunks: Map<string, Chunk>
+): void {
+  const position = scenarioEntityWorldPosition(entity, entitiesById);
+
+  if (position === undefined) {
+    return;
+  }
+
+  const x = Math.round(position.x);
+  const z = Math.round(position.z);
+  const y = Math.max(1, Math.round(position.y));
+
+  if (entity.entityType === "container") {
+    setScenarioBlock(editedChunks, x, y + 1, z, "crafting_table");
+    return;
+  }
+
+  if (entity.entityType === "item") {
+    setScenarioBlock(editedChunks, x, y + 2, z, "leaves");
+    return;
+  }
+
+  if (entity.entityType === "npc") {
+    setScenarioBlock(editedChunks, x, y, z, "wood");
+    setScenarioBlock(editedChunks, x, y + 1, z, "planks");
+    setScenarioBlock(editedChunks, x, y + 2, z, "leaves");
+  }
+}
+
+function scenarioEntityWorldPosition(
+  entity: ScenarioEntity,
+  entitiesById: ReadonlyMap<string, ScenarioEntity> = new Map()
+): { x: number; y: number; z: number } | undefined {
+  if (entity.position !== undefined) {
+    return entity.position;
+  }
+
+  if (entity.parentEntityId === undefined) {
+    return undefined;
+  }
+
+  const parent = entitiesById.get(entity.parentEntityId);
+  const parentPosition =
+    parent === undefined
+      ? undefined
+      : scenarioEntityWorldPosition(parent, entitiesById);
+
+  if (parentPosition === undefined) {
+    return undefined;
+  }
+
+  if (entity.relationToParent === "in_front_of") {
+    return {
+      x: parentPosition.x,
+      y: parentPosition.y,
+      z: parentPosition.z - 4
+    };
+  }
+
+  if (entity.relationToParent === "near") {
+    return {
+      x: parentPosition.x + 4,
+      y: parentPosition.y,
+      z: parentPosition.z
+    };
+  }
+
+  return {
+    x: parentPosition.x,
+    y: parentPosition.y,
+    z: parentPosition.z
+  };
+}
+
+function setScenarioBlock(
+  editedChunks: Map<string, Chunk>,
+  worldX: number,
+  worldY: number,
+  worldZ: number,
+  block: BlockId
+): void {
+  if (worldY < 0 || worldY >= CHUNK_SIZE) {
+    return;
+  }
+
+  const coord = {
+    x: worldToChunkCoord(worldX),
+    y: 0,
+    z: worldToChunkCoord(worldZ)
+  };
+  const id = chunkId(coord);
+  const chunk =
+    editedChunks.get(id) ?? loadedChunks.get(id) ?? worldStore.loadChunk(coord);
+
+  chunk.setBlock(
+    localBlockCoord(worldX),
+    localBlockCoord(worldY),
+    localBlockCoord(worldZ),
+    block
+  );
+  editedChunks.set(id, chunk);
+}
+
+function commitScenarioEdits(editedChunks: ReadonlyMap<string, Chunk>): void {
+  for (const [id, chunk] of editedChunks) {
+    worldStore.saveChunk(chunk);
+
+    if (!loadedChunks.has(id)) {
+      continue;
+    }
+
+    const restoredChunk = worldStore.loadChunk(chunk.coord);
+    loadedChunks.set(id, restoredChunk);
+    removeRenderedChunk(id);
+    renderChunk(restoredChunk);
+  }
+}
+
 function syncVisibleChunks(): void {
   const center = chunkCoordFromWorldPosition(playerCamera.position);
   const sync = syncLoadedChunks(
@@ -720,7 +917,10 @@ function updateAiRegion(): void {
   activeRegionId = nextRegionId;
   const enrichment = aiRuntime.enterRegion(nextRegionId);
   renderAiPanel();
-  void enrichment.then(renderAiPanel);
+  void enrichment.then(() => {
+    materializeScenarioEntities(aiRuntime.snapshot().scenarioEntities);
+    renderAiPanel();
+  });
 }
 
 function findTargetedBlock(lookDirection: THREE.Vector3): RenderTarget | undefined {
@@ -890,6 +1090,30 @@ function renderAiPanel(): void {
     aiLoreList.append(emptyItem);
   }
 
+  aiScenarioList.replaceChildren(
+    ...snapshot.scenarioEntities.map((entity) => {
+      const item = document.createElement("li");
+      const heading = document.createElement("strong");
+      const description = document.createElement("span");
+      const metadata = document.createElement("code");
+
+      heading.textContent =
+        entity.quantity === undefined
+          ? entity.label
+          : `${entity.quantity}x ${entity.label}`;
+      description.textContent = entity.description;
+      metadata.textContent = scenarioEntityMetadata(entity);
+      item.append(heading, description, metadata);
+      return item;
+    })
+  );
+
+  if (snapshot.scenarioEntities.length === 0) {
+    const emptyItem = document.createElement("li");
+    emptyItem.textContent = "No scenario entities generated yet.";
+    aiScenarioList.append(emptyItem);
+  }
+
   if (snapshot.pendingQuestion === undefined) {
     aiQuestionPrompt.textContent = "No NPC questions yet.";
     aiAnswerInput.disabled = true;
@@ -910,6 +1134,29 @@ function renderAiPanel(): void {
       return item;
     })
   );
+}
+
+function scenarioEntityMetadata(
+  entity: ReturnType<GameAiRuntime["snapshot"]>["scenarioEntities"][number]
+): string {
+  const parts = [`id=${entity.entityId}`, `type=${entity.entityType}`];
+
+  if (entity.position !== undefined) {
+    parts.push(
+      `at=${entity.position.x},${entity.position.y},${entity.position.z}`
+    );
+  }
+
+  if (
+    entity.parentEntityId !== undefined &&
+    entity.relationToParent !== undefined
+  ) {
+    parts.push(`${entity.relationToParent}=${entity.parentEntityId}`);
+  } else if (entity.parentEntityId !== undefined) {
+    parts.push(`parent=${entity.parentEntityId}`);
+  }
+
+  return parts.join("  ");
 }
 
 function renderInventoryPanel(): void {

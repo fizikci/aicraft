@@ -439,4 +439,227 @@ describe("AI Director", () => {
       })
     );
   });
+
+  it("adds scenario entities with stable IDs and parent references", async () => {
+    const world = createTestWorld();
+    const director = new AiDirector({
+      provider: {
+        generate: async () => ({
+          toolCalls: [
+            {
+              name: "add_scenario_entity",
+              arguments: {
+                entityId: "house-ridge",
+                regionId: "spawn",
+                entityType: "structure",
+                label: "Ridge House",
+                description: "A small house on the ridge.",
+                position: { x: 12, y: 7, z: -4 },
+                parentEntityId: null,
+                relationToParent: null,
+                quantity: null
+              }
+            },
+            {
+              name: "add_scenario_entity",
+              arguments: {
+                entityId: "chest-ridge",
+                regionId: "spawn",
+                entityType: "container",
+                label: "Ridge Chest",
+                description: "A chest inside the ridge house.",
+                position: null,
+                parentEntityId: "house-ridge",
+                relationToParent: "inside",
+                quantity: null
+              }
+            },
+            {
+              name: "add_scenario_entity",
+              arguments: {
+                entityId: "gold-ridge",
+                regionId: "spawn",
+                entityType: "item",
+                label: "Gold",
+                description: "Gold stored in the ridge chest.",
+                position: null,
+                parentEntityId: "chest-ridge",
+                relationToParent: "inside",
+                quantity: 10
+              }
+            },
+            {
+              name: "add_scenario_entity",
+              arguments: {
+                entityId: "npc-ridge-keeper",
+                regionId: "spawn",
+                entityType: "npc",
+                label: "Ridge Keeper",
+                description: "An NPC waiting in front of the house.",
+                position: null,
+                parentEntityId: "house-ridge",
+                relationToParent: "in_front_of",
+                quantity: null
+              }
+            }
+          ]
+        })
+      },
+      world
+    });
+
+    const result = await director.enrichRegion({ regionId: "spawn" });
+
+    expect(result.ok).toBe(true);
+    expect(world.getScenarioEntities("spawn")).toEqual([
+      {
+        entityId: "house-ridge",
+        regionId: "spawn",
+        entityType: "structure",
+        label: "Ridge House",
+        description: "A small house on the ridge.",
+        position: { x: 12, y: 7, z: -4 }
+      },
+      {
+        entityId: "chest-ridge",
+        regionId: "spawn",
+        entityType: "container",
+        label: "Ridge Chest",
+        description: "A chest inside the ridge house.",
+        parentEntityId: "house-ridge",
+        relationToParent: "inside"
+      },
+      {
+        entityId: "gold-ridge",
+        regionId: "spawn",
+        entityType: "item",
+        label: "Gold",
+        description: "Gold stored in the ridge chest.",
+        parentEntityId: "chest-ridge",
+        relationToParent: "inside",
+        quantity: 10
+      },
+      {
+        entityId: "npc-ridge-keeper",
+        regionId: "spawn",
+        entityType: "npc",
+        label: "Ridge Keeper",
+        description: "An NPC waiting in front of the house.",
+        parentEntityId: "house-ridge",
+        relationToParent: "in_front_of"
+      }
+    ]);
+    expect(world.aiLog).toEqual([
+      {
+        toolName: "add_scenario_entity",
+        ok: true
+      },
+      {
+        toolName: "add_scenario_entity",
+        ok: true
+      },
+      {
+        toolName: "add_scenario_entity",
+        ok: true
+      },
+      {
+        toolName: "add_scenario_entity",
+        ok: true
+      }
+    ]);
+  });
+
+  it("includes scenario entity IDs in the next AI Director request", async () => {
+    const world = createTestWorld();
+    world.addScenarioEntity({
+      entityId: "house-ridge",
+      regionId: "spawn",
+      entityType: "structure",
+      label: "Ridge House",
+      description: "A small house on the ridge.",
+      position: { x: 12, y: 7, z: -4 }
+    });
+    world.addScenarioEntity({
+      entityId: "chest-ridge",
+      regionId: "spawn",
+      entityType: "container",
+      label: "Ridge Chest",
+      description: "A chest inside the ridge house.",
+      parentEntityId: "house-ridge",
+      relationToParent: "inside"
+    });
+
+    let capturedContext: unknown;
+    const director = new AiDirector({
+      provider: {
+        generate: async (context) => {
+          capturedContext = context;
+          return { toolCalls: [] };
+        }
+      },
+      world
+    });
+
+    await director.enrichRegion({ regionId: "spawn" });
+
+    expect(capturedContext).toMatchObject({
+      regionId: "spawn",
+      scenarioEntities: [
+        {
+          entityId: "house-ridge",
+          entityType: "structure",
+          label: "Ridge House",
+          description: "A small house on the ridge.",
+          position: { x: 12, y: 7, z: -4 }
+        },
+        {
+          entityId: "chest-ridge",
+          entityType: "container",
+          label: "Ridge Chest",
+          description: "A chest inside the ridge house.",
+          parentEntityId: "house-ridge",
+          relationToParent: "inside"
+        }
+      ]
+    });
+  });
+
+  it("rejects scenario entities that reference an unknown parent ID", async () => {
+    const world = createTestWorld();
+    const director = new AiDirector({
+      provider: {
+        generate: async () => ({
+          toolCalls: [
+            {
+              name: "add_scenario_entity",
+              arguments: {
+                entityId: "gold-ridge",
+                regionId: "spawn",
+                entityType: "item",
+                label: "Gold",
+                description: "Gold stored in a missing chest.",
+                position: null,
+                parentEntityId: "missing-chest",
+                relationToParent: "inside",
+                quantity: 10
+              }
+            }
+          ]
+        })
+      },
+      world
+    });
+
+    const result = await director.enrichRegion({ regionId: "spawn" });
+
+    expect(result.ok).toBe(true);
+    expect(world.getScenarioEntities("spawn")).toEqual([]);
+    expect(world.aiLog).toContainEqual(
+      expect.objectContaining({
+        toolName: "add_scenario_entity",
+        ok: false,
+        errorCode: "HANDLER_ERROR"
+      })
+    );
+  });
 });

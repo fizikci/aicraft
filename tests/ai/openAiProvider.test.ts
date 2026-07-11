@@ -39,6 +39,7 @@ describe("OpenAI provider", () => {
       regionId: "region:0:0",
       worldFacts: [],
       loreEntries: [],
+      scenarioEntities: [],
       npcAnswers: []
     });
 
@@ -72,7 +73,11 @@ describe("OpenAI provider", () => {
           type: "function",
           name: "remember_world_fact"
         }),
-        expect.objectContaining({ type: "function", name: "write_lore" })
+        expect.objectContaining({ type: "function", name: "write_lore" }),
+        expect.objectContaining({
+          type: "function",
+          name: "add_scenario_entity"
+        })
       ])
     );
     expect(result).toEqual({
@@ -125,6 +130,7 @@ describe("OpenAI provider", () => {
         regionId: "region:0:0",
         worldFacts: [],
         loreEntries: [],
+        scenarioEntities: [],
         npcAnswers: []
       })
     ).resolves.toEqual({
@@ -165,6 +171,7 @@ describe("OpenAI provider", () => {
         regionId: "region:0:0",
         worldFacts: [],
         loreEntries: [],
+        scenarioEntities: [],
         npcAnswers: []
       })
     ).rejects.toThrow(

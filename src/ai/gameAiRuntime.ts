@@ -4,8 +4,10 @@ import type {
   LoreEntry,
   PlayerQuestionInput,
   Region,
+  ScenarioEntity,
   TestWorld
 } from "../world/testWorld";
+import { CHUNK_SIZE } from "../world/constants";
 
 export type AiRuntimeStatus = "idle" | "loading" | "ready" | "fallback";
 
@@ -29,6 +31,7 @@ export interface GameAiSnapshot {
   status: AiRuntimeStatus;
   region?: Region;
   loreEntries: LoreEntry[];
+  scenarioEntities: ScenarioEntity[];
   pendingQuestion?: PlayerQuestionInput;
   debugEntries: AiDebugEntry[];
 }
@@ -133,6 +136,10 @@ export class GameAiRuntime {
         currentRegionId === undefined
           ? []
           : this.world.getLoreEntries(currentRegionId),
+      scenarioEntities:
+        currentRegionId === undefined
+          ? []
+          : this.world.getScenarioEntities(currentRegionId),
       debugEntries: [...this.debugEntries]
     };
 
@@ -183,6 +190,7 @@ export function createDemoAiProvider(): AiProvider {
   return {
     async generate(context) {
       const suffix = context.npcAnswers.length > 0 ? "-answered" : "";
+      const scenarioOrigin = scenarioOriginFromRegionId(context.regionId);
 
       return {
         toolCalls: [
@@ -216,6 +224,66 @@ export function createDemoAiProvider(): AiProvider {
             }
           },
           {
+            name: "add_scenario_entity",
+            arguments: {
+              entityId: `house-${context.regionId}${suffix}`,
+              regionId: context.regionId,
+              entityType: "structure",
+              label: "Signal House",
+              description: "A small timber house facing the signal grass.",
+              position: {
+                x: scenarioOrigin.x,
+                y: scenarioOrigin.y,
+                z: scenarioOrigin.z
+              },
+              parentEntityId: null,
+              relationToParent: null,
+              quantity: null
+            }
+          },
+          {
+            name: "add_scenario_entity",
+            arguments: {
+              entityId: `chest-${context.regionId}${suffix}`,
+              regionId: context.regionId,
+              entityType: "container",
+              label: "Signal Chest",
+              description: "A wooden chest tucked inside the house.",
+              position: null,
+              parentEntityId: `house-${context.regionId}${suffix}`,
+              relationToParent: "inside",
+              quantity: null
+            }
+          },
+          {
+            name: "add_scenario_entity",
+            arguments: {
+              entityId: `gold-${context.regionId}${suffix}`,
+              regionId: context.regionId,
+              entityType: "item",
+              label: "Gold",
+              description: "Ten gold pieces kept for a traveler.",
+              position: null,
+              parentEntityId: `chest-${context.regionId}${suffix}`,
+              relationToParent: "inside",
+              quantity: 10
+            }
+          },
+          {
+            name: "add_scenario_entity",
+            arguments: {
+              entityId: `npc-warden-${context.regionId}${suffix}`,
+              regionId: context.regionId,
+              entityType: "npc",
+              label: "House Warden",
+              description: "A patient NPC waiting in front of the house.",
+              position: null,
+              parentEntityId: `house-${context.regionId}${suffix}`,
+              relationToParent: "in_front_of",
+              quantity: null
+            }
+          },
+          {
             name: "ask_player",
             arguments: {
               questionId: `question-${context.regionId}${suffix}`,
@@ -230,6 +298,20 @@ export function createDemoAiProvider(): AiProvider {
         ]
       };
     }
+  };
+}
+
+function scenarioOriginFromRegionId(regionId: string): { x: number; y: number; z: number } {
+  const match = /^region:(-?\d+):(-?\d+)$/.exec(regionId);
+
+  if (match === null) {
+    return { x: 8, y: 8, z: 8 };
+  }
+
+  return {
+    x: Number(match[1]) * CHUNK_SIZE + Math.floor(CHUNK_SIZE / 2),
+    y: 8,
+    z: Number(match[2]) * CHUNK_SIZE + Math.floor(CHUNK_SIZE / 2)
   };
 }
 

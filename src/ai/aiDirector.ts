@@ -25,6 +25,20 @@ export interface AiDirectorContext {
     title: string;
     body: string;
   }>;
+  scenarioEntities: Array<{
+    entityId: string;
+    entityType: string;
+    label: string;
+    description: string;
+    position?: {
+      x: number;
+      y: number;
+      z: number;
+    };
+    parentEntityId?: string;
+    relationToParent?: string;
+    quantity?: number;
+  }>;
   npcAnswers: Array<{
     questionId: string;
     npcId: string;
@@ -113,6 +127,60 @@ export class AiDirector {
         this.world.writeLore({ loreId, regionId, title, body });
       }
     });
+
+    this.registry.register({
+      name: "add_scenario_entity",
+      description:
+        "Add a durable scenario object, NPC, structure, or contained item with a stable ID for later references.",
+      schema: z.object({
+        entityId: z.string().min(1).max(120),
+        regionId: z.string().min(1).max(120),
+        entityType: z.enum([
+          "structure",
+          "container",
+          "item",
+          "npc",
+          "landmark"
+        ]),
+        label: z.string().min(1).max(120),
+        description: z.string().min(1).max(500),
+        position: z
+          .object({
+            x: z.number().int(),
+            y: z.number().int(),
+            z: z.number().int()
+          })
+          .nullable(),
+        parentEntityId: z.string().min(1).max(120).nullable(),
+        relationToParent: z
+          .enum(["inside", "in_front_of", "on_top_of", "near"])
+          .nullable(),
+        quantity: z.number().int().positive().max(1000000).nullable()
+      }),
+      handler: ({
+        entityId,
+        regionId,
+        entityType,
+        label,
+        description,
+        position,
+        parentEntityId,
+        relationToParent,
+        quantity
+      }) => {
+        this.world.addScenarioEntity({
+          entityId,
+          regionId,
+          entityType,
+          label,
+          description,
+          ...(position === null ? {} : { position }),
+          ...(parentEntityId === null ? {} : { parentEntityId }),
+          ...(relationToParent === null ? {} : { relationToParent }),
+          ...(quantity === null ? {} : { quantity })
+        });
+      }
+    });
   }
 
   async enrichRegion(input: EnrichRegionInput): Promise<EnrichRegionResult> {
@@ -124,6 +192,29 @@ export class AiDirector {
       loreEntries: this.world
         .getLoreEntries(input.regionId)
         .map(({ loreId, title, body }) => ({ loreId, title, body })),
+      scenarioEntities: this.world
+        .getScenarioEntities(input.regionId)
+        .map(
+          ({
+            entityId,
+            entityType,
+            label,
+            description,
+            position,
+            parentEntityId,
+            relationToParent,
+            quantity
+          }) => ({
+            entityId,
+            entityType,
+            label,
+            description,
+            ...(position === undefined ? {} : { position }),
+            ...(parentEntityId === undefined ? {} : { parentEntityId }),
+            ...(relationToParent === undefined ? {} : { relationToParent }),
+            ...(quantity === undefined ? {} : { quantity })
+          })
+        ),
       npcAnswers: this.world
         .getAnsweredNpcQuestions(input.regionId)
         .map(({ questionId, npcId, prompt, answer }) => ({

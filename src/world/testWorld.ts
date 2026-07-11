@@ -36,6 +36,37 @@ export interface LoreEntry {
   body: string;
 }
 
+export type ScenarioEntityType =
+  | "structure"
+  | "container"
+  | "item"
+  | "npc"
+  | "landmark";
+
+export type ScenarioEntityRelation =
+  | "inside"
+  | "in_front_of"
+  | "on_top_of"
+  | "near";
+
+export interface ScenarioEntityPosition {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export interface ScenarioEntity {
+  entityId: string;
+  regionId: string;
+  entityType: ScenarioEntityType;
+  label: string;
+  description: string;
+  position?: ScenarioEntityPosition;
+  parentEntityId?: string;
+  relationToParent?: ScenarioEntityRelation;
+  quantity?: number;
+}
+
 export interface AiLogEntry {
   toolName: string;
   ok: boolean;
@@ -55,6 +86,9 @@ export interface TestWorld {
   getWorldFacts(regionId: string): WorldFact[];
   writeLore(entry: LoreEntry): void;
   getLoreEntries(regionId: string): LoreEntry[];
+  addScenarioEntity(entity: ScenarioEntity): void;
+  getScenarioEntity(entityId: string): ScenarioEntity | undefined;
+  getScenarioEntities(regionId: string): ScenarioEntity[];
 }
 
 export function createTestWorld(): TestWorld {
@@ -63,6 +97,7 @@ export function createTestWorld(): TestWorld {
   const answers = new Map<string, string>();
   const worldFacts = new Map<string, WorldFact>();
   const loreEntries = new Map<string, LoreEntry>();
+  const scenarioEntities = new Map<string, ScenarioEntity>();
 
   return {
     aiLog: [],
@@ -139,6 +174,27 @@ export function createTestWorld(): TestWorld {
     getLoreEntries(regionId: string): LoreEntry[] {
       return Array.from(loreEntries.values()).filter(
         (entry) => entry.regionId === regionId
+      );
+    },
+
+    addScenarioEntity(entity: ScenarioEntity): void {
+      if (
+        entity.parentEntityId !== undefined &&
+        !scenarioEntities.has(entity.parentEntityId)
+      ) {
+        throw new Error(`Unknown parent scenario entity: ${entity.parentEntityId}`);
+      }
+
+      scenarioEntities.set(entity.entityId, entity);
+    },
+
+    getScenarioEntity(entityId: string): ScenarioEntity | undefined {
+      return scenarioEntities.get(entityId);
+    },
+
+    getScenarioEntities(regionId: string): ScenarioEntity[] {
+      return Array.from(scenarioEntities.values()).filter(
+        (entity) => entity.regionId === regionId
       );
     }
   };

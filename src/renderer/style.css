@@ -247,6 +247,11 @@ body,
   font-weight: 700;
 }
 
+#ai-generate-region:disabled {
+  cursor: wait;
+  opacity: 0.68;
+}
+
 #audio-toggle-label,
 #audio-volume-label,
 #debug-toggle-label,
@@ -359,6 +364,7 @@ body,
 #ai-panel header span,
 #ai-panel h2,
 #ai-question-prompt,
+#ai-scenario-list,
 #ai-debug-list {
   color: #b9c7ba;
 }
@@ -371,6 +377,7 @@ body,
 }
 
 #ai-lore-list,
+#ai-scenario-list,
 #ai-debug-list {
   display: grid;
   gap: 6px;
@@ -378,13 +385,23 @@ body,
   padding-left: 18px;
 }
 
-#ai-lore-list li {
+#ai-lore-list li,
+#ai-scenario-list li {
   display: grid;
   gap: 2px;
 }
 
-#ai-lore-list span {
+#ai-lore-list span,
+#ai-scenario-list span {
   color: #d9e5da;
+}
+
+#ai-scenario-list code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: #a9c7d6;
+  font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+  font-size: 11px;
 }
 
 #ai-question-form {
